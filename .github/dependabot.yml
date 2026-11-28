@@ -21,7 +21,6 @@ updates:
   - package-ecosystem: "gradle"
     directory: "/"
     target-branch: "develop"
-    insecure-external-code-execution: "deny"
     # registries:
     #   - private-maven
     schedule:
