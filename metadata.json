@@ -1,6 +1,0 @@
-{
-  "name": "Saki Telemetry",
-  "description": "Purple-team network anomaly telemetry, 33/33/33/1 self-audit validation, cryptographic vault lockdown, and PurpleSec/NIST AI RMF governance console.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

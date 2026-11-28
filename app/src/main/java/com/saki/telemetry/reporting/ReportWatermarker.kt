@@ -15,60 +15,70 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.sp
 import com.saki.telemetry.R
+import com.saki.telemetry.core.EvidenceBoundsPolicy
+import com.saki.telemetry.core.SakCryptoVault
 import com.saki.telemetry.core.SakProvenance
 import com.saki.telemetry.core.VaultSnapshot
 import com.saki.telemetry.data.GovernanceControlEntity
-import com.saki.telemetry.engine.RustAnomalyVerdict
+import com.saki.telemetry.engine.FlowAnomalyVerdict
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 object ReportWatermarker {
     fun buildSignedEvidenceReport(
         vault: VaultSnapshot,
-        verdicts: List<RustAnomalyVerdict>,
+        cryptoVault: SakCryptoVault,
+        boundsPolicy: EvidenceBoundsPolicy,
+        verdicts: List<FlowAnomalyVerdict>,
         controls: List<GovernanceControlEntity>
     ): String {
-        val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.US)
+        val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("UTC")
+        }
         val generatedAt = formatter.format(Date())
         val verifiedCount = controls.count { it.isVerified }
 
         val body = buildString {
             appendLine("================================================================")
-            appendLine("SAKI ${SakProvenance.RELEASE_VERSION} — WATERMARKED SECURITY EVIDENCE REPORT")
+            appendLine("SAKI ${SakProvenance.RELEASE_VERSION} — SIMULATED TELEMETRY REPORT")
+            appendLine("NOTICE: ALL FLOWS ARE SYNTHETIC / SIMULATED (NO LIVE CAPTURE)")
             appendLine("================================================================")
-            appendLine("Architect / Lead : ${SakProvenance.ARCHITECT_LEAD}")
+            appendLine("Telemetry Mode   : ${SakProvenance.TELEMETRY_MODE}")
+            appendLine("Detector Engine  : ${SakProvenance.DETECTOR_ENGINE_ID}")
             appendLine("Generated At     : $generatedAt")
-            appendLine("Origin Token     : ${SakProvenance.ORIGIN_TOKEN}")
-            appendLine("Integrity Seal   : ${SakProvenance.INTEGRITY_SEAL}")
-            appendLine("Protocol Version : ${SakProvenance.WRAPPER_PROTOCOL_VERSION}")
-            appendLine("Vault Auth State : ${vault.authState.name} (KeyGen #${vault.keyGeneration})")
-            appendLine("Key Fingerprint  : ${vault.activeKeyFingerprint}")
-            appendLine("Loopback TLS Pin : ${vault.loopbackTlsPin}")
-            if (vault.autoPatchSynthesized != null) {
-                appendLine("Auto-Patch Tag   : ${vault.autoPatchSynthesized}")
-            }
-            appendLine("GRC Attestation  : $verifiedCount / ${controls.size} PurpleSec v0.9 controls verified")
+            appendLine("Session State    : ${vault.authState.name} (KeyGen #${vault.keyGeneration})")
+            appendLine("Signing Key      : ${vault.keyAlias} (ID=${vault.keyId})")
+            appendLine("Signing Backend  : ${vault.storageBackend}")
+            appendLine("GRC Checklist    : $verifiedCount / ${controls.size} items reviewed")
             appendLine()
-            appendLine("--- RECENT ANOMALY VERDICTS (${verdicts.size}) ---")
+            appendLine("--- RECENT SIMULATED VERDICTS (${verdicts.size}) ---")
             verdicts.take(25).forEach { v ->
+                val safeFlowId = boundsPolicy.sanitizeForSingleLineExport(v.flowId)
+                val safeVector = boundsPolicy.sanitizeForSingleLineExport(v.primaryVector)
+                val safeSrc = boundsPolicy.sanitizeForSingleLineExport(v.sourceIp)
+                val safeDst = boundsPolicy.sanitizeForSingleLineExport(v.destinationIp)
+                val modeTag = if (v.isSimulated) "SIM" else "CAP"
                 appendLine(
-                    "[${v.threatTier.nistCsfCode}] ${v.flowId} | Score=${"%.2f".format(v.severityScore)} | " +
-                        "Entropy=${"%.2f".format(v.shannonEntropy)}b/B | ${v.sourceIp}->${v.destinationIp}:${v.destinationPort}/${v.protocol} | " +
-                        "HikariBlocked=${v.hikariPortBlocked} | ${v.primaryVector}"
+                    "[$modeTag][${v.threatTier.nistCsfCode}] $safeFlowId | Score=${String.format(Locale.US, "%.2f", v.severityScore)} | " +
+                        "Entropy=${String.format(Locale.US, "%.2f", v.shannonEntropy)}b/B | $safeSrc->$safeDst:${v.destinationPort}/${v.protocol} | " +
+                        "RestrictedPort=${v.hikariPortBlocked} | $safeVector"
                 )
                 v.iocArtifacts.forEach { ioc ->
-                    appendLine("   IOC[${ioc.type}/${ioc.confidence}]: ${ioc.indicator}")
+                    val safeIndicator = boundsPolicy.sanitizeForSingleLineExport(ioc.indicator)
+                    appendLine("   IOC[${ioc.type}/${ioc.confidence}]: $safeIndicator")
                 }
             }
         }
 
-        val reportSha256 = SakProvenance.signEvidencePayload(body)
+        val signed = cryptoVault.signEvidence(body)
         return buildString {
             append(body)
             appendLine()
             appendLine("----------------------------------------------------------------")
-            appendLine("REPORT SHA-256 WATERMARK: $reportSha256")
+            appendLine("REPORT SIGNATURE (${signed.algorithm} / ${signed.keyAlias}):")
+            appendLine(signed.signatureHex)
             appendLine("----------------------------------------------------------------")
         }
     }
@@ -78,7 +88,7 @@ object ReportWatermarker {
             type = "text/plain"
             putExtra(
                 Intent.EXTRA_SUBJECT,
-                "SAKI ${SakProvenance.RELEASE_VERSION} Signed Telemetry Evidence Report"
+                "SAKI ${SakProvenance.RELEASE_VERSION} Simulated Telemetry Report (HMAC-SHA256 Signed)"
             )
             putExtra(Intent.EXTRA_TEXT, reportText)
         }
@@ -97,7 +107,7 @@ fun SakSecurityWatermarkOverlay(
 ) {
     if (!enabled) return
     val textMeasurer = rememberTextMeasurer()
-    val watermarkLine = "SAKI v1.3-BETA • ${SakProvenance.ARCHITECT_LEAD} • SEAL ${SakProvenance.INTEGRITY_SEAL.take(8).uppercase()}"
+    val watermarkLine = "SIMULATED TELEMETRY • SAKI ${SakProvenance.RELEASE_VERSION} • DEMO MODE"
     val royalPurple = MaterialTheme.colorScheme.primary
 
     Canvas(modifier = modifier.fillMaxSize()) {

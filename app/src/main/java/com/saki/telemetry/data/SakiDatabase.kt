@@ -4,20 +4,30 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.saki.telemetry.core.SakProvenance
 
+/**
+ * Local Room database for persisted simulated telemetry verdicts, batch simulation runs,
+ * and governance checklist items.
+ *
+ * Schema snapshots are exported via KSP (`room.schemaLocation`) into `app/schemas/` so future
+ * version bumps can be verified with explicit Room `Migration` definitions and migration tests.
+ */
 @Database(
     entities = [
         VerdictEntity::class,
         SimulationRunEntity::class,
         GovernanceControlEntity::class
     ],
-    version = 1,
-    exportSchema = false
+    version = SakProvenance.SCHEMA_VERSION,
+    exportSchema = true
 )
 abstract class SakiDatabase : RoomDatabase() {
     abstract fun telemetryDao(): TelemetryDao
 
     companion object {
+        const val DATABASE_NAME: String = "saki_telemetry_vault.db"
+
         @Volatile
         private var instance: SakiDatabase? = null
 
@@ -26,7 +36,7 @@ abstract class SakiDatabase : RoomDatabase() {
                 instance ?: Room.databaseBuilder(
                     context.applicationContext,
                     SakiDatabase::class.java,
-                    "saki_telemetry_vault.db"
+                    DATABASE_NAME
                 ).build().also { instance = it }
             }
         }

@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.GppBad
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
@@ -55,7 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.saki.telemetry.R
 import com.saki.telemetry.core.SessionAuthState
 import com.saki.telemetry.core.VaultSnapshot
-import com.saki.telemetry.engine.RustAnomalyVerdict
+import com.saki.telemetry.engine.FlowAnomalyVerdict
 import com.saki.telemetry.engine.ThreatTier
 import com.saki.telemetry.ui.theme.LocalSakiColors
 import java.text.SimpleDateFormat
@@ -69,7 +68,7 @@ fun tierAccentColor(tier: ThreatTier): Color {
         ThreatTier.BASELINE -> extended.baseline
         ThreatTier.ELEVATED -> extended.elevated
         ThreatTier.CRITICAL -> extended.critical
-        ThreatTier.SHTF_REDLINED -> extended.shtf
+        ThreatTier.SENSOR_FAULT -> extended.shtf
     }
 }
 
@@ -80,7 +79,7 @@ fun tierContainerColor(tier: ThreatTier): Color {
         ThreatTier.BASELINE -> extended.baselineContainer
         ThreatTier.ELEVATED -> extended.elevatedContainer
         ThreatTier.CRITICAL -> extended.criticalContainer
-        ThreatTier.SHTF_REDLINED -> extended.shtfContainer
+        ThreatTier.SENSOR_FAULT -> extended.shtfContainer
     }
 }
 
@@ -95,12 +94,12 @@ fun VaultSecurityBanner(
     val targetAccent = when (vault.authState) {
         SessionAuthState.NOMINAL -> extended.baseline
         SessionAuthState.ELEVATED_WATCH -> extended.elevated
-        SessionAuthState.COMPROMISED_LOCKDOWN -> extended.shtf
+        SessionAuthState.SIMULATED_LOCKDOWN -> extended.shtf
     }
     val targetBg = when (vault.authState) {
         SessionAuthState.NOMINAL -> MaterialTheme.colorScheme.surfaceContainer
         SessionAuthState.ELEVATED_WATCH -> extended.elevatedContainer
-        SessionAuthState.COMPROMISED_LOCKDOWN -> extended.shtfContainer
+        SessionAuthState.SIMULATED_LOCKDOWN -> extended.shtfContainer
     }
     val animatedAccent by animateColorAsState(targetAccent, spring(), label = "vaultAccent")
     val animatedBg by animateColorAsState(targetBg, spring(), label = "vaultBg")
@@ -108,7 +107,7 @@ fun VaultSecurityBanner(
     val statusText = when (vault.authState) {
         SessionAuthState.NOMINAL -> stringResource(R.string.vault_status_nominal)
         SessionAuthState.ELEVATED_WATCH -> stringResource(R.string.vault_status_watch)
-        SessionAuthState.COMPROMISED_LOCKDOWN -> stringResource(R.string.vault_status_lockdown)
+        SessionAuthState.SIMULATED_LOCKDOWN -> stringResource(R.string.vault_status_lockdown)
     }
 
     Card(
@@ -123,7 +122,10 @@ fun VaultSecurityBanner(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
                     Box(
                         modifier = Modifier
                             .size(34.dp)
@@ -135,7 +137,7 @@ fun VaultSecurityBanner(
                             imageVector = when (vault.authState) {
                                 SessionAuthState.NOMINAL -> Icons.Rounded.VerifiedUser
                                 SessionAuthState.ELEVATED_WATCH -> Icons.Rounded.WarningAmber
-                                SessionAuthState.COMPROMISED_LOCKDOWN -> Icons.Rounded.GppBad
+                                SessionAuthState.SIMULATED_LOCKDOWN -> Icons.Rounded.GppBad
                             },
                             contentDescription = statusText,
                             tint = animatedAccent,
@@ -150,14 +152,16 @@ fun VaultSecurityBanner(
                             color = animatedAccent
                         )
                         Text(
-                            text = "KeyGen #${vault.keyGeneration} • FP ${vault.activeKeyFingerprint}",
+                            text = "KeyGen #${vault.keyGeneration} • ID ${vault.keyId}",
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
 
-                if (vault.authState == SessionAuthState.COMPROMISED_LOCKDOWN) {
+                Spacer(modifier = Modifier.width(8.dp))
+
+                if (vault.authState == SessionAuthState.SIMULATED_LOCKDOWN) {
                     Button(
                         onClick = onRestoreNominal,
                         modifier = Modifier
@@ -203,7 +207,7 @@ fun VaultSecurityBanner(
 
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "TLS Loopback Pin: ${vault.loopbackTlsPin}",
+                text = "Backend: ${vault.storageBackend} • Alias: ${vault.keyAlias}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
@@ -216,33 +220,6 @@ fun VaultSecurityBanner(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
-
-            if (vault.autoPatchSynthesized != null) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Shield,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = "Patch Synthesized: ${vault.autoPatchSynthesized}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                }
-            }
         }
     }
 }
@@ -250,7 +227,7 @@ fun VaultSecurityBanner(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VerdictTelemetryCard(
-    verdict: RustAnomalyVerdict,
+    verdict: FlowAnomalyVerdict,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -267,8 +244,8 @@ fun VerdictTelemetryCard(
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         border = BorderStroke(
-            width = if (verdict.shtfRedlined) 1.5.dp else 1.dp,
-            color = if (verdict.shtfRedlined) accent else MaterialTheme.colorScheme.outline
+            width = if (verdict.sensorFaultDetected) 1.5.dp else 1.dp,
+            color = if (verdict.sensorFaultDetected) accent else MaterialTheme.colorScheme.outline
         )
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
@@ -304,7 +281,7 @@ fun VerdictTelemetryCard(
                     border = BorderStroke(1.dp, accent.copy(alpha = 0.5f))
                 ) {
                     Text(
-                        text = "%.1f / 10".format(verdict.severityScore),
+                        text = String.format(Locale.US, "%.1f / 10", verdict.severityScore),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold,
                         color = accent,
@@ -335,7 +312,7 @@ fun VerdictTelemetryCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Entropy %.2f b/B".format(verdict.shannonEntropy),
+                    text = String.format(Locale.US, "Entropy %.2f b/B", verdict.shannonEntropy),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -356,6 +333,13 @@ fun VerdictTelemetryCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                if (verdict.isSimulated) {
+                    TelemetryPill(
+                        label = "SIMULATED",
+                        accent = MaterialTheme.colorScheme.secondary,
+                        container = MaterialTheme.colorScheme.surfaceContainerHigh
+                    )
+                }
                 TelemetryPill(
                     label = verdict.threatTier.nistCsfCode,
                     accent = accent,
@@ -363,7 +347,7 @@ fun VerdictTelemetryCard(
                 )
                 if (verdict.hikariPortBlocked) {
                     TelemetryPill(
-                        label = "HIKARI PORT BLOCKED",
+                        label = "RESTRICTED PORT",
                         accent = LocalSakiColors.current.critical,
                         container = LocalSakiColors.current.criticalContainer,
                         leadingIcon = Icons.Rounded.Block
@@ -376,11 +360,11 @@ fun VerdictTelemetryCard(
                         container = MaterialTheme.colorScheme.primaryContainer
                     )
                 }
-                if (verdict.autoPatchTag != null) {
+                if (verdict.validationWarnings.isNotEmpty()) {
                     TelemetryPill(
-                        label = verdict.autoPatchTag,
-                        accent = LocalSakiColors.current.shtf,
-                        container = LocalSakiColors.current.shtfContainer
+                        label = "${verdict.validationWarnings.size} Input Warning(s)",
+                        accent = LocalSakiColors.current.elevated,
+                        container = LocalSakiColors.current.elevatedContainer
                     )
                 }
             }
@@ -424,7 +408,8 @@ fun TelemetryPill(
 
 @Composable
 fun VerdictForensicSheetContent(
-    verdict: RustAnomalyVerdict,
+    verdict: FlowAnomalyVerdict,
+    signatureVerified: Boolean,
     onDismiss: () -> Unit
 ) {
     val accent = tierAccentColor(verdict.threatTier)
@@ -467,12 +452,20 @@ fun VerdictForensicSheetContent(
         HorizontalDivider(color = MaterialTheme.colorScheme.outline)
         Spacer(modifier = Modifier.height(12.dp))
 
+        ForensicRow("Telemetry Source", if (verdict.isSimulated) "SIMULATED (Synthetic)" else "COLLECTED")
+        ForensicRow("Detector Engine", verdict.detectorEngineId)
         ForensicRow("Endpoint", "${verdict.sourceIp} -> ${verdict.destinationIp}:${verdict.destinationPort}/${verdict.protocol}")
-        ForensicRow("Severity Score", "%.2f / 10.0 (%s)".format(verdict.severityScore, verdict.threatTier.label))
-        ForensicRow("Shannon Entropy", "%.3f bits/byte".format(verdict.shannonEntropy))
-        ForensicRow("Hikari Policy", if (verdict.hikariPortBlocked) "BLOCKED (Restricted Port)" else "ALLOWED")
-        ForensicRow("Protocol Version", verdict.protocolVersion.toString())
-        ForensicRow("Evidence SHA-256", verdict.evidenceDigest.take(32) + "...")
+        ForensicRow(
+            "Severity Score",
+            String.format(Locale.US, "%.2f / 10.0 (%s)", verdict.severityScore, verdict.threatTier.label)
+        )
+        ForensicRow("Shannon Entropy", String.format(Locale.US, "%.3f bits/byte", verdict.shannonEntropy))
+        ForensicRow("Port Policy", if (verdict.hikariPortBlocked) "MATCHED (Restricted Port)" else "ALLOWED")
+        ForensicRow("Signing Key", verdict.signingKeyAlias)
+        ForensicRow(
+            "HMAC-SHA256",
+            "${verdict.evidenceSignature.take(24)}... (${if (signatureVerified) "VERIFIED" else "UNVERIFIED"})"
+        )
 
         Spacer(modifier = Modifier.height(10.dp))
         Text(
@@ -480,6 +473,22 @@ fun VerdictForensicSheetContent(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+
+        if (verdict.validationWarnings.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "Input Validation Warnings",
+                style = MaterialTheme.typography.titleSmall,
+                color = LocalSakiColors.current.elevated
+            )
+            verdict.validationWarnings.forEach { warning ->
+                Text(
+                    text = "• $warning",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
 
         if (verdict.iocArtifacts.isNotEmpty()) {
             Spacer(modifier = Modifier.height(14.dp))
@@ -540,10 +549,13 @@ private fun ForensicRow(label: String, value: String) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
             text = value,
             style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurface
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

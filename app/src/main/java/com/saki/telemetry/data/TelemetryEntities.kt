@@ -1,9 +1,13 @@
 package com.saki.telemetry.data
 
 import androidx.room.Entity
+import androidx.room.Index
 import androidx.room.PrimaryKey
 
-@Entity(tableName = "telemetry_verdicts")
+@Entity(
+    tableName = "telemetry_verdicts",
+    indices = [Index(value = ["evaluatedAtEpochMs"])]
+)
 data class VerdictEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val flowId: String,
@@ -17,15 +21,20 @@ data class VerdictEntity(
     val primaryVector: String,
     val explanation: String,
     val hikariPortBlocked: Boolean,
-    val shtfRedlined: Boolean,
-    val autoPatchTag: String?,
+    val sensorFaultDetected: Boolean,
+    val isSimulated: Boolean,
+    val validationWarningsJson: String,
     val iocJson: String,
-    val evidenceDigest: String,
-    val protocolVersion: Int,
+    val evidenceSignature: String,
+    val signingKeyAlias: String,
+    val detectorEngineId: String,
     val evaluatedAtEpochMs: Long
 )
 
-@Entity(tableName = "simulation_runs")
+@Entity(
+    tableName = "simulation_runs",
+    indices = [Index(value = ["completedAtEpochMs"])]
+)
 data class SimulationRunEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val runId: String,
@@ -36,12 +45,11 @@ data class SimulationRunEntity(
     val elevatedPassed: Int,
     val criticalCount: Int,
     val criticalPassed: Int,
-    val shtfCount: Int,
-    val shtfPassed: Int,
+    val faultCount: Int,
+    val faultPassed: Int,
     val allAssertionsPassed: Boolean,
     val flowsPerSecond: Long,
     val durationMs: Long,
-    val patchSynthesized: String?,
     val completedAtEpochMs: Long
 )
 

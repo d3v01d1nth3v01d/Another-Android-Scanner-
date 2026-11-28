@@ -2,39 +2,61 @@ package com.saki.telemetry.core
 
 import java.security.MessageDigest
 
+/**
+ * Application and simulation metadata helpers.
+ *
+ * Unlike a cryptographic signature, these constants identify the build, detector engine,
+ * and simulation mode only. Integrity and authenticity of persisted evidence are provided
+ * separately by keyed HMAC-SHA256 signatures via [SakCryptoVault] and [EvidenceSigner].
+ */
 object SakProvenance {
-    const val RELEASE_VERSION: String = "v1.3-Beta"
-    const val ARCHITECT_LEAD: String = "d3v01d_1n_the_v01d"
-    const val INCEPTION_DATE: String = "07 November 2026"
-    const val WRAPPER_PROTOCOL_VERSION: Int = 11002024
-    const val AUTO_UPGRADE_PATCH_TAG: String = "1.4.0-rust-autoupgrade"
-    const val ORIGIN_TOKEN: String = "SAK::d3v01d_1n_the_v01d::2026-11-07::PURPLE_TEAM_PLATFORM"
-    const val INTEGRITY_SEAL: String =
-        "11a2f6417fae51ea009e53e05a5a1f287e07a3c79a95781a7dbbe638ea1035b8"
-
-    fun verifyAuthenticity(): Boolean {
-        val validTokenStructure = ORIGIN_TOKEN.startsWith("SAK::") &&
-            ORIGIN_TOKEN.contains(ARCHITECT_LEAD) &&
-            ORIGIN_TOKEN.endsWith("PURPLE_TEAM_PLATFORM")
-        val validSealFormat = INTEGRITY_SEAL.length == 64 &&
-            INTEGRITY_SEAL.all { it in '0'..'9' || it in 'a'..'f' }
-        val validProtocol = WRAPPER_PROTOCOL_VERSION == 11002024
-        return validTokenStructure && validSealFormat && validProtocol
-    }
+    const val RELEASE_VERSION: String = "v1.4.0-sim"
+    const val TELEMETRY_MODE: String = "SIMULATED"
+    const val DETECTOR_ENGINE_ID: String = "kotlin-heuristic-detector-v1"
+    const val SCHEMA_VERSION: Int = 1
 
     fun sha256Hex(input: ByteArray): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(input)
         val sb = StringBuilder(digest.size * 2)
         for (b in digest) {
-            sb.append("%02x".format(b))
+            sb.append(HEX_CHARS[(b.toInt() ushr 4) and 0x0F])
+            sb.append(HEX_CHARS[b.toInt() and 0x0F])
         }
         return sb.toString()
     }
 
     fun sha256Hex(input: String): String = sha256Hex(input.toByteArray(Charsets.UTF_8))
 
-    fun signEvidencePayload(content: String): String {
-        val combined = "$ORIGIN_TOKEN|$INTEGRITY_SEAL|$WRAPPER_PROTOCOL_VERSION|$content"
-        return sha256Hex(combined)
+    fun hexToBytesOrNull(hex: String): ByteArray? {
+        if (hex.isEmpty() || hex.length % 2 != 0) return null
+        val out = ByteArray(hex.length / 2)
+        for (i in out.indices) {
+            val hi = hexDigit(hex[i * 2])
+            val lo = hexDigit(hex[i * 2 + 1])
+            if (hi < 0 || lo < 0) return null
+            out[i] = ((hi shl 4) or lo).toByte()
+        }
+        return out
     }
+
+    fun bytesToHex(bytes: ByteArray): String {
+        val sb = StringBuilder(bytes.size * 2)
+        for (b in bytes) {
+            sb.append(HEX_CHARS[(b.toInt() ushr 4) and 0x0F])
+            sb.append(HEX_CHARS[b.toInt() and 0x0F])
+        }
+        return sb.toString()
+    }
+
+    private fun hexDigit(c: Char): Int = when (c) {
+        in '0'..'9' -> c - '0'
+        in 'a'..'f' -> c - 'a' + 10
+        in 'A'..'F' -> c - 'A' + 10
+        else -> -1
+    }
+
+    private val HEX_CHARS = charArrayOf(
+        '0', '1', '2', '3', '4', '5', '6', '7',
+        '8', '9', 'a', 'b', 'c', 'd', 'e', 'f'
+    )
 }

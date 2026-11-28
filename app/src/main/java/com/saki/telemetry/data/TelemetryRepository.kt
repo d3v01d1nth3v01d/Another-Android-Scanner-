@@ -1,8 +1,8 @@
 package com.saki.telemetry.data
 
-import com.saki.telemetry.core.SqlLexicalGuard
+import com.saki.telemetry.core.EvidenceBoundsPolicy
+import com.saki.telemetry.engine.FlowAnomalyVerdict
 import com.saki.telemetry.engine.IocArtifact
-import com.saki.telemetry.engine.RustAnomalyVerdict
 import com.saki.telemetry.engine.ThreatTier
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -11,20 +11,23 @@ import kotlinx.serialization.json.Json
 
 class TelemetryRepository(
     private val dao: TelemetryDao,
-    private val sqlGuard: SqlLexicalGuard
+    private val boundsPolicy: EvidenceBoundsPolicy
 ) {
     private val json = Json { ignoreUnknownKeys = true }
 
-    val persistedVerdicts: Flow<List<RustAnomalyVerdict>> = dao.observeVerdicts().map { rows ->
+    val persistedVerdicts: Flow<List<FlowAnomalyVerdict>> = dao.observeVerdicts().map { rows ->
         rows.map { entity ->
             val iocs = runCatching {
                 json.decodeFromString<List<IocArtifact>>(entity.iocJson)
+            }.getOrDefault(emptyList())
+            val warnings = runCatching {
+                json.decodeFromString<List<String>>(entity.validationWarningsJson)
             }.getOrDefault(emptyList())
             val tier = runCatching {
                 ThreatTier.valueOf(entity.threatTierName)
             }.getOrDefault(ThreatTier.BASELINE)
 
-            RustAnomalyVerdict(
+            FlowAnomalyVerdict(
                 flowId = entity.flowId,
                 sourceIp = entity.sourceIp,
                 destinationIp = entity.destinationIp,
@@ -36,11 +39,13 @@ class TelemetryRepository(
                 primaryVector = entity.primaryVector,
                 explanation = entity.explanation,
                 hikariPortBlocked = entity.hikariPortBlocked,
-                shtfRedlined = entity.shtfRedlined,
-                autoPatchTag = entity.autoPatchTag,
+                sensorFaultDetected = entity.sensorFaultDetected,
+                isSimulated = entity.isSimulated,
+                validationWarnings = warnings,
                 iocArtifacts = iocs,
-                evidenceDigest = entity.evidenceDigest,
-                protocolVersion = entity.protocolVersion,
+                evidenceSignature = entity.evidenceSignature,
+                signingKeyAlias = entity.signingKeyAlias,
+                detectorEngineId = entity.detectorEngineId,
                 evaluatedAtEpochMs = entity.evaluatedAtEpochMs
             )
         }
@@ -50,40 +55,58 @@ class TelemetryRepository(
 
     val governanceControls: Flow<List<GovernanceControlEntity>> = dao.observeGovernanceControls()
 
-    suspend fun persistVerdict(verdict: RustAnomalyVerdict) {
-        val safeFlowId = sqlGuard.guardForPersistence(verdict.flowId).safeValue
-        val safeVector = sqlGuard.guardForPersistence(verdict.primaryVector).safeValue
-        val safeExplanation = sqlGuard.guardForPersistence(verdict.explanation).safeValue
-        val safeIocJson = sqlGuard.guardForPersistence(
-            json.encodeToString(verdict.iocArtifacts)
-        ).safeValue
+    suspend fun persistVerdict(
+        verdict: FlowAnomalyVerdict,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ) {
+        val boundedFlowId = boundsPolicy.boundTextForStorage(verdict.flowId).value
+        val boundedVector = boundsPolicy.boundTextForStorage(verdict.primaryVector).value
+        val boundedExplanation = boundsPolicy.boundTextForStorage(verdict.explanation).value
+        val boundedIocJson = boundsPolicy.encodeBoundedIocJson(verdict.iocArtifacts)
+        val boundedWarningsJson = json.encodeToString(
+            verdict.validationWarnings.take(16).map { it.take(256) }
+        )
 
         dao.insertVerdict(
             VerdictEntity(
-                flowId = safeFlowId,
-                sourceIp = verdict.sourceIp,
-                destinationIp = verdict.destinationIp,
+                flowId = boundedFlowId,
+                sourceIp = verdict.sourceIp.take(64),
+                destinationIp = verdict.destinationIp.take(64),
                 destinationPort = verdict.destinationPort,
-                protocol = verdict.protocol,
+                protocol = verdict.protocol.take(16),
                 severityScore = verdict.severityScore,
                 shannonEntropy = verdict.shannonEntropy,
                 threatTierName = verdict.threatTier.name,
-                primaryVector = safeVector,
-                explanation = safeExplanation,
+                primaryVector = boundedVector,
+                explanation = boundedExplanation,
                 hikariPortBlocked = verdict.hikariPortBlocked,
-                shtfRedlined = verdict.shtfRedlined,
-                autoPatchTag = verdict.autoPatchTag,
-                iocJson = safeIocJson,
-                evidenceDigest = verdict.evidenceDigest,
-                protocolVersion = verdict.protocolVersion,
+                sensorFaultDetected = verdict.sensorFaultDetected,
+                isSimulated = verdict.isSimulated,
+                validationWarningsJson = boundedWarningsJson,
+                iocJson = boundedIocJson,
+                evidenceSignature = verdict.evidenceSignature,
+                signingKeyAlias = verdict.signingKeyAlias,
+                detectorEngineId = verdict.detectorEngineId,
                 evaluatedAtEpochMs = verdict.evaluatedAtEpochMs
             )
         )
+        enforceRetention(nowEpochMs)
     }
 
     suspend fun persistSimulationRun(run: SimulationRunEntity) {
-        val safeRunId = sqlGuard.guardForPersistence(run.runId).safeValue
-        dao.insertSimulationRun(run.copy(runId = safeRunId))
+        val boundedRunId = boundsPolicy.boundTextForStorage(run.runId).value
+        dao.insertSimulationRun(run.copy(runId = boundedRunId))
+        val prunedRuns = dao.pruneExcessSimulationRuns(boundsPolicy.maxRetainedSimulationRuns)
+        boundsPolicy.recordRowsPruned(prunedRuns)
+    }
+
+    suspend fun enforceRetention(nowEpochMs: Long = System.currentTimeMillis()): Int {
+        val cutoff = nowEpochMs - boundsPolicy.retentionMaxAgeMs
+        val prunedExpired = dao.pruneVerdictsOlderThan(cutoff)
+        val prunedExcess = dao.pruneExcessVerdicts(boundsPolicy.maxRetainedVerdicts)
+        val totalPruned = prunedExpired + prunedExcess
+        boundsPolicy.recordRowsPruned(totalPruned)
+        return totalPruned
     }
 
     suspend fun clearPersistedVerdicts() {
@@ -104,51 +127,51 @@ class TelemetryRepository(
         val controls = listOf(
             GovernanceControlEntity(
                 controlId = "PSEC-01",
-                domain = "Security & Compliance",
-                frameworkRequirement = "Adversarial Robustness & Model Abuse Defense",
-                frameworkRef = "PurpleSec v0.9 §3.1 & §10.5 • NIST AI RMF",
-                sakiImplementation = "Deterministic Tier-1 checks for Nmap recon, SYN floods, Slowloris, DNS tunneling, and deserialization gadgets.",
-                verificationArtifact = "SakBatchSimulationWorker (1K/10K/100K cycles)",
+                domain = "Detection & Testing",
+                frameworkRequirement = "Deterministic Rule Verification & Input Validation",
+                frameworkRef = "PurpleSec v0.9 §3.1 • NIST AI RMF MEASURE",
+                sakiImplementation = "Pure Kotlin HeuristicFlowDetector validates and bounds untrusted flow inputs, tested against threshold, malformed, and false-positive unit suites.",
+                verificationArtifact = "SakBatchSimulationWorker + HeuristicFlowDetectorTest",
                 isVerified = true,
                 lastReviewedEpochMs = now
             ),
             GovernanceControlEntity(
                 controlId = "PSEC-02",
-                domain = "Security & Compliance",
-                frameworkRequirement = "Privacy Standards & Data Unlearning",
-                frameworkRef = "PurpleSec v0.9 §3.2.2 & §3.2.5 • GDPR / HIPAA",
-                sakiImplementation = "Local loopback TLS pinning (SakCryptoVault), 4096-byte lexical SQL guard, and local-only Room audit vault.",
-                verificationArtifact = "Room Audit Vault & Provenance Seal Verification",
+                domain = "Data Handling & Retention",
+                frameworkRequirement = "Safe Parameterized Persistence & Bounded Retention",
+                frameworkRef = "PurpleSec v0.9 §3.2.2 • Local Storage Hygiene",
+                sakiImplementation = "Room parameterized queries preserve raw evidence verbatim without lexical rewriting; EvidenceBoundsPolicy caps field sizes and prunes rows beyond 500 records / 7 days.",
+                verificationArtifact = "SakiDatabase Schema Export + TelemetryPersistenceTest",
                 isVerified = true,
                 lastReviewedEpochMs = now
             ),
             GovernanceControlEntity(
                 controlId = "PSEC-03",
-                domain = "Design & Capability",
-                frameworkRequirement = "Transparency, Explainability & Human Oversight",
-                frameworkRef = "PurpleSec v0.9 §2.2 & §5.2 • EU AI Act",
-                sakiImplementation = "Real-time Jetpack Compose telemetry console (NetworkScreen) with NIST CSF 2.0 severity scoring and Shannon entropy metrics.",
-                verificationArtifact = "CoreKernelOrchestrator StateFlow Telemetry Feed",
+                domain = "Transparency & Scope",
+                frameworkRequirement = "Clear Simulation Labeling & Honest Capability Claims",
+                frameworkRef = "PurpleSec v0.9 §2.2 • EU AI Act Transparency",
+                sakiImplementation = "UI, manifest, and exported reports explicitly identify all telemetry as locally simulated with zero network-capture or hardware-sensor permissions.",
+                verificationArtifact = "AndroidManifest.xml + README Scope Disclosure",
                 isVerified = true,
                 lastReviewedEpochMs = now
             ),
             GovernanceControlEntity(
                 controlId = "PSEC-04",
-                domain = "Enforcement & Governance",
-                frameworkRequirement = "Accountability, RACI Ownership & Incident Disclosure",
-                frameworkRef = "PurpleSec v0.9 §6 & §3.3.4 • ISO 42001",
-                sakiImplementation = "Automatic severity escalation (>=9.5 lockdown, >=7.0 64KB IOC extraction) and SHA-256 watermarked evidence reports.",
-                verificationArtifact = "ReportWatermarker & Incident Journal Export",
+                domain = "Evidence Integrity",
+                frameworkRequirement = "Platform-Backed Evidence Signing & Safe Export",
+                frameworkRef = "NIST CSF DE.AE • Android Keystore HMAC-SHA256",
+                sakiImplementation = "Verdicts and exported text reports are signed with non-exportable AndroidKeyStore HMAC-SHA256 keys (supporting rotation and verification) with single-line export escaping.",
+                verificationArtifact = "AndroidKeystoreHmacSigner + SakCryptoVaultTest",
                 isVerified = false,
                 lastReviewedEpochMs = now
             ),
             GovernanceControlEntity(
                 controlId = "PSEC-05",
-                domain = "Enforcement & Governance",
-                frameworkRequirement = "Hardware Fault Containment & Automated Patching",
-                frameworkRef = "NIST AI RMF MANAGE 4.1 • SAKI Step 4",
-                sakiImplementation = "1% SHTF Redlined EMF NaN/Infinity glitch containment with immediate key rotation and 1.4.0-rust-autoupgrade patch synthesis.",
-                verificationArtifact = "SHTF Redline Self-Audit Assertion Pass",
+                domain = "Background Reliability",
+                frameworkRequirement = "Durable WorkManager Execution & Cancellation",
+                frameworkRef = "Android Architecture • WorkManager Contract",
+                sakiImplementation = "Batch 33/33/33/1 simulation executes exclusively inside SakBatchSimulationWorker with SakiWorkerFactory injection, observable WorkInfo progress, and clean cancellation.",
+                verificationArtifact = "SakBatchSimulationWorkerTest",
                 isVerified = false,
                 lastReviewedEpochMs = now
             )

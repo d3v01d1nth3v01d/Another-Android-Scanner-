@@ -37,8 +37,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.saki.telemetry.R
-import com.saki.telemetry.core.SqlGuardStats
-import com.saki.telemetry.engine.RustAnomalyVerdict
+import com.saki.telemetry.core.PersistenceBoundsStats
+import com.saki.telemetry.engine.FlowAnomalyVerdict
 import com.saki.telemetry.ui.JournalFilter
 import com.saki.telemetry.ui.components.VerdictTelemetryCard
 import com.saki.telemetry.ui.theme.LocalSakiColors
@@ -46,11 +46,11 @@ import com.saki.telemetry.ui.theme.LocalSakiColors
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun IncidentJournalScreen(
-    verdicts: List<RustAnomalyVerdict>,
+    verdicts: List<FlowAnomalyVerdict>,
     activeFilter: JournalFilter,
-    sqlGuardStats: SqlGuardStats,
+    persistenceStats: PersistenceBoundsStats,
     onSelectFilter: (JournalFilter) -> Unit,
-    onSelectVerdict: (RustAnomalyVerdict) -> Unit,
+    onSelectVerdict: (FlowAnomalyVerdict) -> Unit,
     onExportReport: () -> Unit,
     onClearJournal: () -> Unit,
     modifier: Modifier = Modifier
@@ -80,7 +80,7 @@ fun IncidentJournalScreen(
             }
         }
 
-        item(key = "sql_guard_card") {
+        item(key = "storage_bounds_card") {
             Card(
                 shape = MaterialTheme.shapes.large,
                 colors = CardDefaults.cardColors(
@@ -103,27 +103,27 @@ fun IncidentJournalScreen(
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "4096-Byte Lexical SQL Guard",
+                                text = "Room Storage Bounds & Retention",
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         Text(
-                            text = "CAP ${sqlGuardStats.maxBytesAllowed}B",
+                            text = "MAX ${persistenceStats.maxRetainedVerdicts} ROWS",
                             style = MaterialTheme.typography.labelMedium,
                             color = extended.telemetryCyan
                         )
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Inspected: ${sqlGuardStats.totalInspected} fields • Sanitized/Blocked: ${sqlGuardStats.totalSanitizedOrBlocked}",
+                        text = "Checked: ${persistenceStats.totalFieldsChecked} fields • Size-capped: ${persistenceStats.totalFieldsTruncated} • Pruned: ${persistenceStats.totalRowsPruned} rows",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    if (sqlGuardStats.lastBlockedReason != null) {
+                    if (persistenceStats.lastEvent != null) {
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = "Last Guard Event: ${sqlGuardStats.lastBlockedReason}",
+                            text = "Last Event: ${persistenceStats.lastEvent}",
                             style = MaterialTheme.typography.labelSmall,
                             color = extended.elevated
                         )

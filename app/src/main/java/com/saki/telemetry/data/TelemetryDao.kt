@@ -8,20 +8,53 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface TelemetryDao {
-    @Query("SELECT * FROM telemetry_verdicts ORDER BY evaluatedAtEpochMs DESC LIMIT 200")
+    @Query("SELECT * FROM telemetry_verdicts ORDER BY evaluatedAtEpochMs DESC, id DESC LIMIT 200")
     fun observeVerdicts(): Flow<List<VerdictEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertVerdict(verdict: VerdictEntity)
+    suspend fun insertVerdict(verdict: VerdictEntity): Long
+
+    @Query("SELECT COUNT(*) FROM telemetry_verdicts")
+    suspend fun countVerdicts(): Int
+
+    @Query("DELETE FROM telemetry_verdicts WHERE evaluatedAtEpochMs < :cutoffEpochMs")
+    suspend fun pruneVerdictsOlderThan(cutoffEpochMs: Long): Int
+
+    @Query(
+        """
+        DELETE FROM telemetry_verdicts
+        WHERE id NOT IN (
+            SELECT id FROM telemetry_verdicts
+            ORDER BY evaluatedAtEpochMs DESC, id DESC
+            LIMIT :maxRows
+        )
+        """
+    )
+    suspend fun pruneExcessVerdicts(maxRows: Int): Int
 
     @Query("DELETE FROM telemetry_verdicts")
     suspend fun clearVerdicts()
 
-    @Query("SELECT * FROM simulation_runs ORDER BY completedAtEpochMs DESC LIMIT 30")
+    @Query("SELECT * FROM simulation_runs ORDER BY completedAtEpochMs DESC, id DESC LIMIT 30")
     fun observeSimulationRuns(): Flow<List<SimulationRunEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insertSimulationRun(run: SimulationRunEntity)
+    suspend fun insertSimulationRun(run: SimulationRunEntity): Long
+
+    @Query("SELECT COUNT(*) FROM simulation_runs")
+    suspend fun countSimulationRuns(): Int
+
+    @Query(
+        """
+        DELETE FROM simulation_runs
+        WHERE id NOT IN (
+            SELECT id FROM simulation_runs
+            ORDER BY completedAtEpochMs DESC, id DESC
+            LIMIT :maxRows
+        )
+        """
+    )
+    suspend fun pruneExcessSimulationRuns(maxRows: Int): Int
 
     @Query("SELECT * FROM governance_controls ORDER BY controlId ASC")
     fun observeGovernanceControls(): Flow<List<GovernanceControlEntity>>

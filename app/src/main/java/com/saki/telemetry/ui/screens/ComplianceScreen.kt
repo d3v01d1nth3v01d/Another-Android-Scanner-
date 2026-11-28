@@ -40,6 +40,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.saki.telemetry.R
 import com.saki.telemetry.core.SakProvenance
+import com.saki.telemetry.core.VaultSnapshot
 import com.saki.telemetry.data.GovernanceControlEntity
 import com.saki.telemetry.engine.GovernanceCadenceItem
 import com.saki.telemetry.engine.HikariPolicy
@@ -48,6 +49,7 @@ import com.saki.telemetry.ui.theme.LocalSakiColors
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ComplianceScreen(
+    vault: VaultSnapshot,
     controls: List<GovernanceControlEntity>,
     cadenceItems: List<GovernanceCadenceItem>,
     onToggleControl: (controlId: String, currentVerified: Boolean) -> Unit,
@@ -97,13 +99,13 @@ fun ComplianceScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(
                                 imageVector = Icons.Rounded.VerifiedUser,
-                                contentDescription = stringResource(R.string.cd_provenance_verified),
+                                contentDescription = stringResource(R.string.cd_signing_active),
                                 tint = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "AI Readiness Attestation",
+                                text = "Local Control Checklist",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
@@ -128,12 +130,12 @@ fun ComplianceScreen(
 
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "Origin: ${SakProvenance.ORIGIN_TOKEN}",
+                        text = "Mode: ${SakProvenance.TELEMETRY_MODE} • Engine: ${SakProvenance.DETECTOR_ENGINE_ID}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.secondary
                     )
                     Text(
-                        text = "Seal: ${SakProvenance.INTEGRITY_SEAL.take(36)}...",
+                        text = "Signer: ${vault.storageBackend} (${vault.keyAlias} / ID ${vault.keyId})",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -181,7 +183,7 @@ fun ComplianceScreen(
                             } else {
                                 Icons.Rounded.RadioButtonUnchecked
                             },
-                            contentDescription = if (control.isVerified) "Verified" else "Pending review",
+                            contentDescription = if (control.isVerified) "Reviewed" else "Pending review",
                             tint = tint,
                             modifier = Modifier.size(24.dp)
                         )

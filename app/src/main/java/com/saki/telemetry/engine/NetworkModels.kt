@@ -1,15 +1,17 @@
 package com.saki.telemetry.engine
 
 import androidx.annotation.Keep
+import com.saki.telemetry.core.SakProvenance
 import kotlinx.serialization.Serializable
+import java.util.Locale
 
 @Keep
 @Serializable
 enum class ThreatTier(val label: String, val nistCsfCode: String) {
-    BASELINE("Normal Baseline", "NIST-DE.CM-1"),
-    ELEVATED("Elevated Threat", "NIST-DE.AE-2"),
-    CRITICAL("Critical Performance", "NIST-RS.AN-3"),
-    SHTF_REDLINED("SHTF Redlined", "NIST-RS.MI-1")
+    BASELINE("Simulated Baseline", "NIST-DE.CM-1"),
+    ELEVATED("Elevated Heuristic", "NIST-DE.AE-2"),
+    CRITICAL("Critical Heuristic", "NIST-RS.AN-3"),
+    SENSOR_FAULT("Simulated Input Fault", "NIST-RS.MI-1")
 }
 
 @Keep
@@ -34,6 +36,7 @@ data class FlowTelemetryPayload(
     val bytesPerSec: Int = 42_000,
     val wifiTofMeters: Float = 6.5f,
     val emfSensorReading: Float = 0.42f,
+    val isSimulated: Boolean = true,
     val timestampEpochMs: Long = System.currentTimeMillis()
 ) {
     override fun equals(other: Any?): Boolean {
@@ -51,6 +54,7 @@ data class FlowTelemetryPayload(
             bytesPerSec == other.bytesPerSec &&
             wifiTofMeters.toBits() == other.wifiTofMeters.toBits() &&
             emfSensorReading.toBits() == other.emfSensorReading.toBits() &&
+            isSimulated == other.isSimulated &&
             timestampEpochMs == other.timestampEpochMs
     }
 
@@ -63,13 +67,14 @@ data class FlowTelemetryPayload(
         result = 31 * result + payloadBytes.contentHashCode()
         result = 31 * result + synPacketsPerSec
         result = 31 * result + distinctPortsTouched
+        result = 31 * result + isSimulated.hashCode()
         return result
     }
 }
 
 @Keep
 @Serializable
-data class RustAnomalyVerdict(
+data class FlowAnomalyVerdict(
     val flowId: String,
     val sourceIp: String,
     val destinationIp: String,
@@ -81,24 +86,54 @@ data class RustAnomalyVerdict(
     val primaryVector: String,
     val explanation: String,
     val hikariPortBlocked: Boolean,
-    val shtfRedlined: Boolean,
-    val autoPatchTag: String? = null,
+    val sensorFaultDetected: Boolean,
+    val isSimulated: Boolean = true,
+    val validationWarnings: List<String> = emptyList(),
     val iocArtifacts: List<IocArtifact> = emptyList(),
-    val evidenceDigest: String,
-    val protocolVersion: Int,
+    val evidenceSignature: String,
+    val signingKeyAlias: String,
+    val detectorEngineId: String = SakProvenance.DETECTOR_ENGINE_ID,
     val evaluatedAtEpochMs: Long = System.currentTimeMillis()
-)
+) {
+    /**
+     * Canonical deterministic payload authenticated by [evidenceSignature] under [signingKeyAlias].
+     */
+    fun canonicalSigningMaterial(): String {
+        val sev = String.format(Locale.US, "%.4f", severityScore)
+        val ent = String.format(Locale.US, "%.4f", shannonEntropy)
+        return listOf(
+            detectorEngineId,
+            if (isSimulated) "SIMULATED" else "COLLECTED",
+            flowId,
+            sourceIp,
+            destinationIp,
+            destinationPort.toString(),
+            protocol,
+            threatTier.name,
+            sev,
+            ent,
+            hikariPortBlocked.toString(),
+            sensorFaultDetected.toString(),
+            evaluatedAtEpochMs.toString()
+        ).joinToString(separator = "|")
+    }
+}
 
 @Keep
 enum class AuditWorkloadSize(val count: Int, val label: String) {
     ONE_K(1_000, "1K Flows"),
     TEN_K(10_000, "10K Flows"),
-    HUNDRED_K(100_000, "100K Flows")
+    HUNDRED_K(100_000, "100K Flows");
+
+    companion object {
+        fun fromCount(count: Int): AuditWorkloadSize? = entries.firstOrNull { it.count == count }
+    }
 }
 
 @Keep
 data class AuditProgressState(
     val isRunning: Boolean = false,
+    val workStateLabel: String = "IDLE",
     val selectedWorkload: AuditWorkloadSize = AuditWorkloadSize.ONE_K,
     val processedCount: Int = 0,
     val totalCount: Int = 0,
@@ -108,11 +143,10 @@ data class AuditProgressState(
     val elevatedPassed: Int = 0,
     val criticalCount: Int = 0,
     val criticalPassed: Int = 0,
-    val shtfCount: Int = 0,
-    val shtfPassed: Int = 0,
+    val faultCount: Int = 0,
+    val faultPassed: Int = 0,
     val flowsPerSecond: Long = 0L,
     val durationMs: Long = 0L,
-    val patchSynthesized: String? = null,
     val lastCompletedRunId: String? = null
 ) {
     val progressFraction: Float
@@ -124,7 +158,7 @@ data class AuditProgressState(
             baselineCount == baselinePassed &&
             elevatedCount == elevatedPassed &&
             criticalCount == criticalPassed &&
-            shtfCount == shtfPassed
+            faultCount == faultPassed
 }
 
 data class HikariPortRule(

@@ -24,9 +24,9 @@ import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.BrandingWatermark
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.GppGood
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -141,7 +141,7 @@ fun SakiAppShell(
 
     val liveFeed by viewModel.liveAnomalyFeed.collectAsStateWithLifecycle()
     val vaultState by viewModel.vaultState.collectAsStateWithLifecycle()
-    val sqlGuardStats by viewModel.sqlGuardStats.collectAsStateWithLifecycle()
+    val persistenceStats by viewModel.persistenceStats.collectAsStateWithLifecycle()
     val auditProgress by viewModel.auditProgress.collectAsStateWithLifecycle()
     val simulationRuns by viewModel.simulationRuns.collectAsStateWithLifecycle()
     val governanceControls by viewModel.governanceControls.collectAsStateWithLifecycle()
@@ -223,14 +223,14 @@ fun SakiAppShell(
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        imageVector = Icons.Rounded.Verified,
-                                        contentDescription = stringResource(R.string.cd_provenance_verified),
+                                        imageVector = Icons.Rounded.Key,
+                                        contentDescription = stringResource(R.string.cd_signing_active),
                                         tint = LocalSakiColors.current.baseline,
                                         modifier = Modifier.size(12.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text(
-                                        text = "SEAL ${SakProvenance.INTEGRITY_SEAL.take(10).uppercase()} • PROTO ${SakProvenance.WRAPPER_PROTOCOL_VERSION}",
+                                        text = "${SakProvenance.TELEMETRY_MODE} • ${vaultState.algorithm} (${vaultState.keyAlias})",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -363,12 +363,13 @@ fun SakiAppShell(
                                     progress = auditProgress,
                                     history = simulationRuns,
                                     onSelectWorkload = viewModel::selectAuditWorkload,
-                                    onStartAudit = { viewModel.runSelfAudit(context) },
+                                    onStartAudit = viewModel::runSelfAudit,
                                     onAbortAudit = viewModel::abortSelfAudit
                                 )
                             }
                             composable<SakiRoute.Governance> {
                                 ComplianceScreen(
+                                    vault = vaultState,
                                     controls = governanceControls,
                                     cadenceItems = viewModel.governanceCadence,
                                     onToggleControl = viewModel::toggleGovernanceControl
@@ -378,7 +379,7 @@ fun SakiAppShell(
                                 IncidentJournalScreen(
                                     verdicts = journalVerdicts,
                                     activeFilter = journalFilter,
-                                    sqlGuardStats = sqlGuardStats,
+                                    persistenceStats = persistenceStats,
                                     onSelectFilter = viewModel::setJournalFilter,
                                     onSelectVerdict = viewModel::selectVerdict,
                                     onExportReport = { viewModel.exportWatermarkedReport(context) },
@@ -389,12 +390,12 @@ fun SakiAppShell(
                     }
                 }
 
-                // Diagonal Royal Purple security watermark overlay
                 SakSecurityWatermarkOverlay(enabled = watermarkEnabled)
             }
         }
 
         if (selectedVerdict != null) {
+            val verdict = selectedVerdict!!
             val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
             ModalBottomSheet(
                 onDismissRequest = { viewModel.selectVerdict(null) },
@@ -402,7 +403,8 @@ fun SakiAppShell(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer
             ) {
                 VerdictForensicSheetContent(
-                    verdict = selectedVerdict!!,
+                    verdict = verdict,
+                    signatureVerified = viewModel.verifyVerdictSignature(verdict),
                     onDismiss = { viewModel.selectVerdict(null) }
                 )
             }

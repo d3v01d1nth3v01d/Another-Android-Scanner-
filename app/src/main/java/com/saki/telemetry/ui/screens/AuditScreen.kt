@@ -93,11 +93,17 @@ fun AuditScreen(
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
             ) {
                 Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "Workload Profile • sak_internal_self_audit_simulation_work",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.secondary
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "WorkManager Job • State: ${progress.workStateLabel}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
                     Spacer(modifier = Modifier.height(10.dp))
 
                     Row(
@@ -125,7 +131,7 @@ fun AuditScreen(
 
                     Spacer(modifier = Modifier.height(14.dp))
 
-                    // 33 / 33 / 33 / 1 Distribution Visual Strip
+                    // 33 / 33 / 33 / 1 Synthetic Distribution Strip
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -224,10 +230,10 @@ fun AuditScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             BucketStatTile(
-                                title = "1% SHTF",
+                                title = "1% Fault",
                                 rule = "NaN/Inf",
-                                passed = progress.shtfPassed,
-                                total = progress.shtfCount,
+                                passed = progress.faultPassed,
+                                total = progress.faultCount,
                                 accent = extended.shtf,
                                 modifier = Modifier.weight(1f)
                             )
@@ -254,7 +260,7 @@ fun AuditScreen(
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
                                     Text(
-                                        text = "100% Assertions Verified • Patch ${progress.patchSynthesized ?: "Ready"}",
+                                        text = "All Synthetic Rule Assertions Passed • Run ${progress.lastCompletedRunId ?: "Done"}",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = extended.baseline
                                     )
@@ -417,7 +423,7 @@ private fun SimulationHistoryCard(run: SimulationRunEntity) {
             }
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "${run.flowsPerSecond} flows/s (${run.durationMs}ms) • Base ${run.baselinePassed}/${run.baselineCount} • Elev ${run.elevatedPassed}/${run.elevatedCount} • Crit ${run.criticalPassed}/${run.criticalCount} • SHTF ${run.shtfPassed}/${run.shtfCount}",
+                text = "${run.flowsPerSecond} flows/s (${run.durationMs}ms) • Base ${run.baselinePassed}/${run.baselineCount} • Elev ${run.elevatedPassed}/${run.elevatedCount} • Crit ${run.criticalPassed}/${run.criticalCount} • Fault ${run.faultPassed}/${run.faultCount}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.secondary
             )

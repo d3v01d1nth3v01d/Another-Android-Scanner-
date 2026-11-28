@@ -51,7 +51,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.saki.telemetry.R
 import com.saki.telemetry.core.VaultSnapshot
-import com.saki.telemetry.engine.RustAnomalyVerdict
+import com.saki.telemetry.engine.FlowAnomalyVerdict
 import com.saki.telemetry.ui.ProbePreset
 import com.saki.telemetry.ui.components.VaultSecurityBanner
 import com.saki.telemetry.ui.components.VerdictTelemetryCard
@@ -61,7 +61,7 @@ import com.saki.telemetry.ui.theme.LocalSakiColors
 @Composable
 fun NetworkScreen(
     vault: VaultSnapshot,
-    liveFeed: List<RustAnomalyVerdict>,
+    liveFeed: List<FlowAnomalyVerdict>,
     onInjectPreset: (ProbePreset) -> Unit,
     onInjectCustomFlow: (
         sourceIp: String,
@@ -72,12 +72,12 @@ fun NetworkScreen(
         synRate: Int,
         distinctPorts: Int,
         wifiTofMeters: Float,
-        injectEmfNan: Boolean
+        injectSensorNan: Boolean
     ) -> Unit,
     onRotateKeys: () -> Unit,
     onRestoreNominal: () -> Unit,
     onClearFeed: () -> Unit,
-    onSelectVerdict: (RustAnomalyVerdict) -> Unit,
+    onSelectVerdict: (FlowAnomalyVerdict) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showCustomProbeDialog by remember { mutableStateOf(false) }
@@ -263,8 +263,8 @@ fun NetworkScreen(
     if (showCustomProbeDialog) {
         CustomProbeDialog(
             onDismiss = { showCustomProbeDialog = false },
-            onSubmit = { src, dst, port, proto, payload, syn, ports, tof, emfNan ->
-                onInjectCustomFlow(src, dst, port, proto, payload, syn, ports, tof, emfNan)
+            onSubmit = { src, dst, port, proto, payload, syn, ports, tof, sensorNan ->
+                onInjectCustomFlow(src, dst, port, proto, payload, syn, ports, tof, sensorNan)
                 showCustomProbeDialog = false
             }
         )
@@ -284,7 +284,7 @@ private fun CustomProbeDialog(
     var synRateText by remember { mutableStateOf("25") }
     var distinctPortsText by remember { mutableStateOf("1") }
     var wifiTofText by remember { mutableStateOf("8.5") }
-    var injectEmfNan by remember { mutableStateOf(false) }
+    var injectSensorNan by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -292,7 +292,7 @@ private fun CustomProbeDialog(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         title = {
             Text(
-                text = "Custom Flow Telemetry Probe",
+                text = "Custom Synthetic Flow Probe",
                 style = MaterialTheme.typography.titleMedium
             )
         },
@@ -348,7 +348,7 @@ private fun CustomProbeDialog(
                     OutlinedTextField(
                         value = wifiTofText,
                         onValueChange = { wifiTofText = it },
-                        label = { Text("TOF m") },
+                        label = { Text("Sim TOF m") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                         modifier = Modifier.weight(1f)
@@ -360,12 +360,12 @@ private fun CustomProbeDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Inject EMF Float.NaN (SHTF)",
+                        text = "Inject Sensor Float.NaN (Fault Sim)",
                         style = MaterialTheme.typography.bodySmall
                     )
                     Switch(
-                        checked = injectEmfNan,
-                        onCheckedChange = { injectEmfNan = it },
+                        checked = injectSensorNan,
+                        onCheckedChange = { injectSensorNan = it },
                         modifier = Modifier.testTag("custom_emf_nan_switch")
                     )
                 }
@@ -383,14 +383,14 @@ private fun CustomProbeDialog(
                         synRateText.toIntOrNull() ?: 4,
                         distinctPortsText.toIntOrNull() ?: 1,
                         wifiTofText.toFloatOrNull() ?: 6.5f,
-                        injectEmfNan
+                        injectSensorNan
                     )
                 },
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
                     .testTag("submit_custom_probe_button")
             ) {
-                Text("Evaluate Flow")
+                Text("Evaluate Synthetic Flow")
             }
         },
         dismissButton = {

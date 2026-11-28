@@ -1,25 +1,29 @@
 package com.saki.telemetry.core
 
+import com.saki.telemetry.engine.FlowAnomalyVerdict
 import com.saki.telemetry.engine.FlowTelemetryPayload
 import com.saki.telemetry.engine.IocArtifact
-import com.saki.telemetry.engine.RustAnomalyVerdict
+import java.util.Locale
 
+/**
+ * Extracts bounded indicator artifacts from high-severity simulated flow verdicts.
+ */
 class IocExtractorEngine {
     companion object {
-        const val MAX_IOC_PAYLOAD_BYTES: Int = 65_536 // 64 KB cap per roadmap
+        const val MAX_IOC_PAYLOAD_BYTES: Int = 65_536 // 64 KB inspection cap
         const val IOC_TRIGGER_SEVERITY: Float = 7.0f
 
         private val GADGET_REGEX = Regex(
             "(?i)(\\$\\{jndi:[^\\s}]+\\}|rO0AB[A-Za-z0-9+/=]{4,}|aced0005|ObjectInputStream|Runtime\\.getRuntime)"
         )
-        private val IP_REGEX = Regex("\\b(?:\\d{1,3}\\.){3}\\d{1,3}\\b")
+        private val IPV4_CANDIDATE_REGEX = Regex("\\b(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\b")
     }
 
     fun extractIfEligible(
         payload: FlowTelemetryPayload,
-        verdict: RustAnomalyVerdict
+        verdict: FlowAnomalyVerdict
     ): List<IocArtifact> {
-        if (verdict.severityScore < IOC_TRIGGER_SEVERITY && !verdict.shtfRedlined) {
+        if (verdict.severityScore < IOC_TRIGGER_SEVERITY && !verdict.sensorFaultDetected) {
             return emptyList()
         }
 
@@ -34,7 +38,7 @@ class IocExtractorEngine {
         findings.add(
             IocArtifact(
                 type = "ENDPOINT",
-                indicator = "${payload.sourceIp} -> ${payload.destinationIp}:${payload.destinationPort}/${payload.protocol}",
+                indicator = "${verdict.sourceIp} -> ${verdict.destinationIp}:${verdict.destinationPort}/${verdict.protocol}",
                 confidence = if (verdict.severityScore >= 8.5f) "HIGH" else "MEDIUM"
             )
         )
@@ -43,7 +47,7 @@ class IocExtractorEngine {
             findings.add(
                 IocArtifact(
                     type = "HIKARI_PORT",
-                    indicator = "Restricted port ${payload.destinationPort} (${payload.protocol}) blocked",
+                    indicator = "Policy-restricted port ${verdict.destinationPort} (${verdict.protocol})",
                     confidence = "HIGH"
                 )
             )
@@ -54,15 +58,16 @@ class IocExtractorEngine {
                 IocArtifact(
                     type = "DESER_GADGET",
                     indicator = match.value.take(64),
-                    confidence = "CRITICAL"
+                    confidence = "HIGH"
                 )
             )
         }
 
-        IP_REGEX.findAll(cappedText)
+        IPV4_CANDIDATE_REGEX.findAll(cappedText)
+            .filter { match -> isValidIpv4Match(match) }
             .map { it.value }
             .distinct()
-            .filter { it != payload.sourceIp && it != payload.destinationIp }
+            .filter { it != verdict.sourceIp && it != verdict.destinationIp }
             .take(2)
             .forEach { embeddedIp ->
                 findings.add(
@@ -74,28 +79,28 @@ class IocExtractorEngine {
                 )
             }
 
-        if (verdict.shtfRedlined) {
+        if (verdict.sensorFaultDetected) {
             findings.add(
                 IocArtifact(
-                    type = "HARDWARE_EMF",
-                    indicator = "Non-finite sensor vector (NaN/Inf) • patch=${SakProvenance.AUTO_UPGRADE_PATCH_TAG}",
-                    confidence = "CRITICAL"
+                    type = "SIMULATED_SENSOR_FAULT",
+                    indicator = "Malformed/non-finite simulated sensor input (EMF=${payload.emfSensorReading}, TOF=${payload.wifiTofMeters})",
+                    confidence = "SIMULATED"
                 )
             )
         } else if (payload.synPacketsPerSec >= 800) {
             findings.add(
                 IocArtifact(
                     type = "SYN_FLOOD",
-                    indicator = "${payload.synPacketsPerSec} SYN/s burst",
+                    indicator = "${payload.synPacketsPerSec} SYN/s simulated burst",
                     confidence = "HIGH"
                 )
             )
-        } else if (payload.wifiTofMeters > 120f) {
+        } else if (payload.wifiTofMeters.isFinite() && payload.wifiTofMeters > 120f) {
             findings.add(
                 IocArtifact(
                     type = "WIFI_TOF",
-                    indicator = "Long-range TOF anomaly %.1fm".format(payload.wifiTofMeters),
-                    confidence = "HIGH"
+                    indicator = String.format(Locale.US, "Simulated TOF anomaly %.1fm", payload.wifiTofMeters),
+                    confidence = "MEDIUM"
                 )
             )
         }
@@ -104,10 +109,18 @@ class IocExtractorEngine {
             IocArtifact(
                 type = "SHA256_CAP64K",
                 indicator = SakProvenance.sha256Hex(cappedBytes).take(24),
-                confidence = "VERIFIED"
+                confidence = "DIGEST"
             )
         )
 
         return findings
+    }
+
+    private fun isValidIpv4Match(match: MatchResult): Boolean {
+        for (groupIdx in 1..4) {
+            val octet = match.groupValues[groupIdx].toIntOrNull() ?: return false
+            if (octet !in 0..255) return false
+        }
+        return true
     }
 }
