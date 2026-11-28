@@ -1,64 +1,65 @@
+
 # Security Policy
-
-## Scope
-
-This policy applies to the **Another Android Scanner (`com.saki.telemetry`)** Android application, its Gradle build configuration, and its GitHub Actions CI workflows (`.github/workflows/android-ci.yml`).
-
----
 
 ## Supported Versions
 
-Because this project is in pre-1.0 active development, security fixes are applied exclusively to the latest commit on the default branch (`main`).
+**Another Android Scanner (SAKI Telemetry)** is currently in pre-1.0 active development on the `main` branch. Security fixes are applied directly to `main` until the first tagged release is published.
 
-| Version / Branch | Supported |
-|---|---|
-| `main` (latest) | Yes |
-| Older commits / archived zips | No |
+| Version / Branch | Supported | Notes |
+| :--- | :---: | :--- |
+| `main` (HEAD) | Yes | Active development; receives all security fixes |
+| Tagged Releases (`v0.x` / `v1.x`) | Planned | Once published, only the latest minor release will receive security patches |
+| Forks / Unofficial Builds | No | Verify source provenance before running |
 
 ---
 
 ## Reporting a Vulnerability
 
-**Do not open a public GitHub Issue or Pull Request for suspected security vulnerabilities.**
+**Do not open public GitHub Issues or Pull Requests for security vulnerabilities** (public issue/PR creation is restricted on this repository).
 
-Report vulnerabilities privately using one of the following channels:
+Please report suspected vulnerabilities privately using **GitHub Private Vulnerability Reporting**:
 
-1. **Preferred:** GitHub **Private Vulnerability Reporting** under the repository's **Security → Advisories → Report a vulnerability** tab.
-2. **Direct Contact:** `[VERIFY — insert dedicated security contact email]`
+1. Navigate to the repository's **Security** tab → **Advisories** → **Report a vulnerability**.
+2. Provide:
+   * Affected component(s) or class(es) (e.g., `AndroidKeystoreHmacSigner`, `SakCryptoVault`, `IocExtractorEngine`, `EvidenceBoundsPolicy`, `SakiDatabase`, or CI workflow files).
+   * Steps to reproduce, proof-of-concept input, or crash/log trace (scrubbed of personal or sensitive data).
+   * Potential security impact and any suggested remediation.
 
-### What to Include
-- Affected file(s) or component(s) (e.g., `SakCryptoVault.kt`, `AndroidKeystoreHmacSigner.kt`, `IocExtractorEngine.kt`, `SakiDatabase.kt`).
-- Android API level, device architecture, and build variant (`debug` vs. `release`).
-- Clear reproduction steps, proof-of-concept payload, or failing unit test.
-- Assessed security impact (e.g., signature forgery, vault key exposure, parser DoS/ReDoS, unintended data leakage).
+<!-- Optional fallback: add a dedicated security contact email + PGP fingerprint here if desired. -->
 
-### Response Targets
-- **Initial acknowledgment:** Within 72 hours.
-- **Triage & severity assessment:** Within 7 days.
-- **Remediation & disclosure:** Coordinated with the reporter once a verified patch and regression test are merged to `main`.
+### Disclosure & Response Targets
 
----
-
-## Security Architecture & Trust Boundaries
-
-1. **Non-Root Least Privilege:** The application operates strictly within the standard Android app sandbox without requiring root (`su`) privileges. Permissions are restricted to those explicitly declared in `app/src/main/AndroidManifest.xml`.
-2. **Key Material & Cryptographic Signing:**
-   - Hardware-backed or OS-managed key storage is handled via Android Keystore (`AndroidKeystoreHmacSigner.kt`) and local encrypted storage via `SakCryptoVault.kt`.
-   - Hardcoded secrets, private keys, API tokens, or signing passwords are strictly prohibited in source code, `gradle.properties`, or CI logs.
-3. **Input & Evidence Bounds:**
-   - Untrusted network telemetry, banners, and strings parsed by `IocExtractorEngine.kt` and `HeuristicFlowDetector.kt` must remain bounded by `EvidenceBoundsPolicy.kt` to mitigate memory exhaustion, regex backtracking (ReDoS), and log/report injection.
-4. **Evidence Integrity & Provenance:**
-   - Exported reports are watermarked (`ReportWatermarker.kt`), bound to provenance metadata (`SakProvenance.kt`), and integrity-protected (`EvidenceSigner.kt`) so post-export tampering is detectable.
-5. **Local Storage & Backup Hygiene:**
-   - Local telemetry persisted via `SakiDatabase.kt` should not leak via cleartext backups, world-readable files, or verbose release logging (`[VERIFY android:allowBackup="false"` and `Log` stripping rules in `AndroidManifest.xml` and `app/proguard-rules.pro`]).
-6. **Build & CI Supply Chain:**
-   - Dependencies are centralized in `gradle/libs.versions.toml`.
-   - GitHub Actions workflows must use minimal `GITHUB_TOKEN` permissions and pinned action versions.
+* **Initial acknowledgment:** Within **72 hours** of receipt.
+* **Triage & severity assessment:** Within **7 calendar days**.
+* **Remediation & coordinated disclosure:** Target **30 days** for Critical/High findings and **60 days** for Medium/Low findings, coordinated with the reporter prior to public advisory publication.
 
 ---
 
-## Out of Scope
+## Security Architecture & Threat Model
 
-- Findings requiring physical root access or an already-compromised Android OS / unlocked bootloader.
-- Theoretical issues without a demonstrable impact on `com.saki.telemetry` components.
-- Synthetic/simulated data anomalies intentionally generated by `BatchSimulationRunner.kt` during test runs.
+SAKI Telemetry (`com.saki.telemetry`) is designed as a **non-root** Android defensive telemetry and tamper-evident evidence tool.
+
+### In Scope
+
+* **Cryptographic Integrity & Key Management:** Flaws in `AndroidKeystoreHmacSigner`, `EvidenceSigner`, `SakCryptoVault`, key generation parameters, nonce/IV reuse, or signature verification bypasses.
+* **Evidence Tampering & Provenance:** Bypasses of `SakProvenance` chain validation or `ReportWatermarker` integrity markers.
+* **Input Parsing & Resource Exhaustion:** Regular expression denial of service (ReDoS), memory exhaustion, or bounds bypasses in `IocExtractorEngine`, `EvidenceBoundsPolicy`, or `HeuristicFlowDetector`.
+* **Local Data Exposure:** Unintended leakage of stored telemetry (`SakiDatabase`), preferences (`AppPreferencesRepository`), logs, or exported artifacts to unauthorized apps or external storage.
+* **Supply Chain & CI/CD:** Workflow injection, unpinned GitHub Actions, unsafe Dependabot settings, or compromised build scripts.
+
+### Out of Scope
+
+* Attacks requiring physical device compromise with an unlocked bootloader, root/Magisk/kernel-level instrumentation (e.g., Frida hooking an already rooted device), or hardware extraction of TEE keys.
+* Findings solely reproducible under mocked Robolectric unit-test environments where Android Keystore hardware enforcement is absent.
+* Social engineering, phishing, or third-party infrastructure outside this repository.
+
+---
+
+## Supply-Chain & CI Security Controls
+
+Maintainers enforce the following repository controls:
+
+* **Least-Privilege Workflows:** GitHub Actions workflows default to read-only `GITHUB_TOKEN` permissions and grant elevated scopes only at the job level where strictly required.
+* **Immutable Action Pinning:** Third-party GitHub Actions are pinned to full 40-character commit SHAs rather than mutable branch or major-version tags.
+* **No Insecure External Execution:** Dependabot is strictly prohibited from enabling `insecure-external-code-execution`.
+* **Dependency Review & SBOM Visibility:** Pull requests are gated by `dependency-review-action`, and Gradle dependencies are tracked via `gradle/libs.versions.toml` and CI dependency submission.
