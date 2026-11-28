@@ -27,7 +27,8 @@ class CoreKernelOrchestrator(
 
     suspend fun evaluateAndOrchestrate(
         payload: FlowTelemetryPayload,
-        persistToVault: Boolean = true
+        persistToVault: Boolean = true,
+        enforceRetention: Boolean = true
     ): FlowAnomalyVerdict {
         val rawVerdict = detector.evaluateFlow(payload)
 
@@ -54,7 +55,10 @@ class CoreKernelOrchestrator(
         }
 
         if (persistToVault) {
-            repository.persistVerdict(enrichedVerdict)
+            repository.persistVerdict(
+                verdict = enrichedVerdict,
+                enforceRetentionNow = enforceRetention
+            )
         }
 
         return enrichedVerdict

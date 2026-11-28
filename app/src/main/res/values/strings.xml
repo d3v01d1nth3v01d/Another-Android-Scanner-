@@ -44,4 +44,17 @@
     <string name="journal_empty_title">No Persisted Verdicts</string>
     <string name="journal_empty_subtitle">Evaluated synthetic flows and extracted IOC artifacts are stored locally here.</string>
     <string name="export_share_chooser_title">Share SAKI Simulated Telemetry Report</string>
+
+    <string name="cd_open_settings">Open persistent application settings</string>
+    <string name="settings_sheet_title">Application Preferences</string>
+    <string name="settings_sheet_subtitle">Jetpack DataStore (saki_app_settings) • Isolated from Room vault</string>
+    <string name="settings_watermark_title">Simulation Watermark Overlay</string>
+    <string name="settings_watermark_subtitle">Display diagonal simulated telemetry banner across all screens</string>
+    <string name="settings_persist_probes_title">Persist Synthetic Probes to Vault</string>
+    <string name="settings_persist_probes_subtitle">Write manual probe verdicts to Room journal automatically</string>
+    <string name="settings_auto_retention_title">Auto-Enforce Retention Policy</string>
+    <string name="settings_auto_retention_subtitle">Prune expired and excess Room verdict rows after each insert</string>
+    <string name="settings_default_workload_title">Default Batch Audit Workload</string>
+    <string name="settings_retention_cap_title">Max Retained Verdict Rows</string>
+    <string name="settings_reset_defaults">Reset Preferences to Defaults</string>
 </resources>

@@ -51,7 +51,7 @@ class SakBatchSimulationWorkerTest {
             .allowMainThreadQueries()
             .build()
         val boundsPolicy = EvidenceBoundsPolicy()
-        repository = TelemetryRepository(database.telemetryDao(), boundsPolicy)
+        repository = TelemetryRepository(database, boundsPolicy)
         vault = SakCryptoVault(InMemoryHmacSigner())
         val detector = HeuristicFlowDetector(vault)
         val orchestrator = CoreKernelOrchestrator(

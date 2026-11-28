@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -25,7 +27,9 @@ import org.robolectric.annotation.Config
 class TelemetryPersistenceTest {
 
     private lateinit var database: SakiDatabase
-    private lateinit var dao: TelemetryDao
+    private lateinit var verdictDao: VerdictDao
+    private lateinit var simulationRunDao: SimulationRunDao
+    private lateinit var governanceControlDao: GovernanceControlDao
     private lateinit var vault: SakCryptoVault
     private lateinit var detector: HeuristicFlowDetector
 
@@ -35,7 +39,9 @@ class TelemetryPersistenceTest {
         database = Room.inMemoryDatabaseBuilder(context, SakiDatabase::class.java)
             .allowMainThreadQueries()
             .build()
-        dao = database.telemetryDao()
+        verdictDao = database.verdictDao()
+        simulationRunDao = database.simulationRunDao()
+        governanceControlDao = database.governanceControlDao()
         vault = SakCryptoVault(InMemoryHmacSigner())
         detector = HeuristicFlowDetector(vault)
     }
@@ -48,7 +54,7 @@ class TelemetryPersistenceTest {
     @Test
     fun parameterizedRoomInsert_preservesSqlInjectionEvidenceVerbatim() = runBlocking {
         val policy = EvidenceBoundsPolicy()
-        val repo = TelemetryRepository(dao, policy)
+        val repo = TelemetryRepository(database, policy)
         val rawFlowId = "SQLI'; DROP TABLE telemetry_verdicts; --"
         val verdict = detector.evaluateFlowSync(
             FlowTelemetryPayload(
@@ -86,7 +92,7 @@ class TelemetryPersistenceTest {
             maxRetainedVerdicts = 5,
             retentionMaxAgeMs = 10_000L
         )
-        val repo = TelemetryRepository(dao, policy)
+        val repo = TelemetryRepository(database, policy)
 
         // Insert 8 verdicts spaced 1 second apart (timestamps 1000..8000)
         for (i in 1..8) {
@@ -104,7 +110,7 @@ class TelemetryPersistenceTest {
         }
 
         // Max row cap (5) keeps newest 5 (RET-8 down to RET-4)
-        assertEquals(5, dao.countVerdicts())
+        assertEquals(5, verdictDao.countVerdicts())
         val keptIds = repo.persistedVerdicts.first().map { it.flowId }
         assertEquals(listOf("RET-8", "RET-7", "RET-6", "RET-5", "RET-4"), keptIds)
 
@@ -116,7 +122,7 @@ class TelemetryPersistenceTest {
 
     @Test
     fun governanceControls_seedOnceAndPersistToggle() = runBlocking {
-        val repo = TelemetryRepository(dao, EvidenceBoundsPolicy())
+        val repo = TelemetryRepository(database, EvidenceBoundsPolicy())
         repo.ensureDefaultGovernanceControls()
         repo.ensureDefaultGovernanceControls()
 
@@ -128,5 +134,82 @@ class TelemetryPersistenceTest {
 
         val updated = repo.governanceControls.first().first { it.controlId == "PSEC-04" }
         assertEquals(!psec04.isVerified, updated.isVerified)
+    }
+
+    @Test
+    fun baseTelemetryDao_standardizesCrudOperationsWithTypeSafety() = runBlocking {
+        val baseVerdictDao: BaseTelemetryDao<VerdictEntity> = verdictDao
+        val entity = VerdictEntity(
+            flowId = "BASE-DAO-1",
+            sourceIp = "10.1.0.1",
+            destinationIp = "10.1.0.2",
+            destinationPort = 443,
+            protocol = "TCP",
+            severityScore = 1.2f,
+            shannonEntropy = 3.1f,
+            threatTierName = "BASELINE",
+            primaryVector = "Normal HTTPS",
+            explanation = "Baseline flow",
+            hikariPortBlocked = false,
+            sensorFaultDetected = false,
+            isSimulated = true,
+            validationWarningsJson = "[]",
+            iocJson = "[]",
+            evidenceSignature = "sig-1",
+            signingKeyAlias = "alias-1",
+            detectorEngineId = "test-engine",
+            evaluatedAtEpochMs = 10_000L
+        )
+
+        val insertedId = baseVerdictDao.insert(entity)
+        val loaded = verdictDao.findById(insertedId)
+        assertNotNull(loaded)
+        assertEquals("BASE-DAO-1", loaded!!.flowId)
+
+        val updatedCount = baseVerdictDao.update(loaded.copy(explanation = "Updated via BaseTelemetryDao"))
+        assertEquals(1, updatedCount)
+        assertEquals("Updated via BaseTelemetryDao", verdictDao.findById(insertedId)?.explanation)
+
+        val deletedCount = baseVerdictDao.delete(loaded)
+        assertEquals(1, deletedCount)
+        assertNull(verdictDao.findById(insertedId))
+
+        // Verify BaseTelemetryDao on SimulationRunDao and GovernanceControlDao as well
+        val baseRunDao: BaseTelemetryDao<SimulationRunEntity> = simulationRunDao
+        val runId = baseRunDao.upsert(
+            SimulationRunEntity(
+                runId = "RUN-BASE-1",
+                totalFlows = 1000,
+                baselineCount = 330,
+                baselinePassed = 330,
+                elevatedCount = 330,
+                elevatedPassed = 330,
+                criticalCount = 330,
+                criticalPassed = 330,
+                faultCount = 10,
+                faultPassed = 10,
+                allAssertionsPassed = true,
+                flowsPerSecond = 50_000L,
+                durationMs = 20L,
+                completedAtEpochMs = 20_000L
+            )
+        )
+        assertEquals("RUN-BASE-1", simulationRunDao.findById(runId)?.runId)
+
+        val baseControlDao: BaseTelemetryDao<GovernanceControlEntity> = governanceControlDao
+        val control = GovernanceControlEntity(
+            controlId = "TEST-01",
+            domain = "Storage",
+            frameworkRequirement = "Type-safe DAO",
+            frameworkRef = "SAKI-TEST",
+            sakiImplementation = "BaseTelemetryDao",
+            verificationArtifact = "TelemetryPersistenceTest",
+            isVerified = true,
+            lastReviewedEpochMs = 30_000L
+        )
+        baseControlDao.upsert(control)
+        assertEquals("Storage", governanceControlDao.findByControlId("TEST-01")?.domain)
+        assertEquals(1, baseControlDao.deleteAll(listOf(control)))
+        assertNull(governanceControlDao.findByControlId("TEST-01"))
     }
 }

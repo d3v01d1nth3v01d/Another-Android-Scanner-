@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.saki.telemetry.AppContainer
 import com.saki.telemetry.core.PersistenceBoundsStats
 import com.saki.telemetry.core.VaultSnapshot
+import com.saki.telemetry.data.AppSettings
 import com.saki.telemetry.data.GovernanceControlEntity
 import com.saki.telemetry.data.SimulationRunEntity
 import com.saki.telemetry.engine.AuditProgressState
@@ -21,6 +22,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicInteger
@@ -67,14 +69,22 @@ class SakiViewModel(
         container.repository.governanceControls
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    private val _watermarkEnabled = MutableStateFlow(true)
-    val watermarkEnabled: StateFlow<Boolean> = _watermarkEnabled.asStateFlow()
+    val appSettings: StateFlow<AppSettings> = container.preferencesRepository.settings
+        .stateIn(viewModelScope, SharingStarted.Eagerly, AppSettings())
 
-    private val _journalFilter = MutableStateFlow(JournalFilter.ALL)
-    val journalFilter: StateFlow<JournalFilter> = _journalFilter.asStateFlow()
+    val watermarkEnabled: StateFlow<Boolean> = appSettings
+        .map { it.watermarkEnabled }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), true)
+
+    val journalFilter: StateFlow<JournalFilter> = appSettings
+        .map { settings ->
+            JournalFilter.entries.firstOrNull { it.name == settings.journalFilterName }
+                ?: JournalFilter.ALL
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), JournalFilter.ALL)
 
     val filteredJournalVerdicts: StateFlow<List<FlowAnomalyVerdict>> =
-        combine(persistedVerdicts, _journalFilter) { list, filter ->
+        combine(persistedVerdicts, journalFilter) { list, filter ->
             when (filter) {
                 JournalFilter.ALL -> list
                 JournalFilter.CRITICAL_PLUS -> list.filter {
@@ -113,10 +123,19 @@ class SakiViewModel(
         viewModelScope.launch {
             container.repository.ensureDefaultGovernanceControls()
         }
+        viewModelScope.launch {
+            container.preferencesRepository.settings.collect { settings ->
+                container.boundsPolicy.updateMaxRetainedVerdicts(settings.maxRetainedVerdicts)
+                container.batchSimulationController.selectWorkload(settings.defaultAuditWorkload)
+            }
+        }
     }
 
     fun toggleWatermark() {
-        _watermarkEnabled.value = !_watermarkEnabled.value
+        val nextEnabled = !appSettings.value.watermarkEnabled
+        viewModelScope.launch {
+            container.preferencesRepository.setWatermarkEnabled(nextEnabled)
+        }
     }
 
     fun selectVerdict(verdict: FlowAnomalyVerdict?) {
@@ -128,7 +147,36 @@ class SakiViewModel(
     }
 
     fun setJournalFilter(filter: JournalFilter) {
-        _journalFilter.value = filter
+        viewModelScope.launch {
+            container.preferencesRepository.setJournalFilterName(filter.name)
+        }
+    }
+
+    fun setPersistSimulatedProbes(enabled: Boolean) {
+        viewModelScope.launch {
+            container.preferencesRepository.setPersistSimulatedProbes(enabled)
+        }
+    }
+
+    fun setAutoEnforceRetention(enabled: Boolean) {
+        viewModelScope.launch {
+            container.preferencesRepository.setAutoEnforceRetention(enabled)
+        }
+    }
+
+    fun setMaxRetainedVerdicts(maxRows: Int) {
+        viewModelScope.launch {
+            container.preferencesRepository.setMaxRetainedVerdicts(maxRows)
+            if (appSettings.value.autoEnforceRetention) {
+                container.repository.enforceRetention()
+            }
+        }
+    }
+
+    fun resetAppSettings() {
+        viewModelScope.launch {
+            container.preferencesRepository.resetToDefaults()
+        }
     }
 
     fun injectPresetProbe(preset: ProbePreset) {
@@ -226,7 +274,12 @@ class SakiViewModel(
         }
 
         viewModelScope.launch {
-            container.orchestrator.evaluateAndOrchestrate(payload, persistToVault = true)
+            val currentSettings = appSettings.value
+            container.orchestrator.evaluateAndOrchestrate(
+                payload = payload,
+                persistToVault = currentSettings.persistSimulatedProbes,
+                enforceRetention = currentSettings.autoEnforceRetention
+            )
         }
     }
 
@@ -256,12 +309,20 @@ class SakiViewModel(
             isSimulated = true
         )
         viewModelScope.launch {
-            container.orchestrator.evaluateAndOrchestrate(payload, persistToVault = true)
+            val currentSettings = appSettings.value
+            container.orchestrator.evaluateAndOrchestrate(
+                payload = payload,
+                persistToVault = currentSettings.persistSimulatedProbes,
+                enforceRetention = currentSettings.autoEnforceRetention
+            )
         }
     }
 
     fun selectAuditWorkload(size: AuditWorkloadSize) {
         container.batchSimulationController.selectWorkload(size)
+        viewModelScope.launch {
+            container.preferencesRepository.setDefaultAuditWorkload(size)
+        }
     }
 
     fun runSelfAudit() {

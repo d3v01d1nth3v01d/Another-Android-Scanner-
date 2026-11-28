@@ -45,6 +45,9 @@ jobs:
             yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           fi
 
+      - name: Check Kotlin code style with ktlint
+        run: ./gradlew :app:ktlintCheck --stacktrace
+
       - name: Run JVM unit tests (detector, crypto, serialization, Room, WorkManager)
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
@@ -60,6 +63,7 @@ jobs:
         with:
           name: ci-reports
           path: |
+            app/build/reports/ktlint/
             app/build/reports/tests/testDebugUnitTest/
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-debug.xml
