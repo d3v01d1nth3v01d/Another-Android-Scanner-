@@ -1,0 +1,28 @@
+name: Dependabot Auto-Merge (Patch Only)
+
+on:
+  pull_request_target:
+    branches:
+      - main
+      - develop
+
+permissions: {}
+
+jobs:
+  dependabot-auto-merge:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Fetch Dependabot metadata
+        id: metadata
+        uses: dependabot/fetch-metadata@__FETCH_METADATA_SHA__ # v3
+
+      - name: Enable auto-merge for semver-patch updates only
+        if: steps.metadata.outputs.update-type == 'version-update:semver-patch'
+        env:
+          PR_URL: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh pr merge --auto --squash "$PR_URL"
