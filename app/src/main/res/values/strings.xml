@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Saki Telemetry</string>
+    <string name="app_release_badge">SAKI v1.3-BETA</string>
+    <string name="nav_network">Telemetry</string>
+    <string name="nav_audit">Self-Audit</string>
+    <string name="nav_governance">GRC Matrix</string>
+    <string name="nav_journal">Journal</string>
+
+    <string name="cd_watermark_toggle">Toggle Royal Purple security watermark overlay</string>
+    <string name="cd_export_report">Export SHA-256 watermarked evidence report</string>
+    <string name="cd_rotate_keys">Rotate cryptographic session keys</string>
+    <string name="cd_provenance_verified">Provenance origin seal verified</string>
+    <string name="cd_custom_probe">Open custom flow telemetry probe composer</string>
+    <string name="cd_clear_feed">Clear live anomaly feed</string>
+    <string name="cd_close_sheet">Close detail panel</string>
+
+    <string name="vault_status_nominal">SESSION NOMINAL</string>
+    <string name="vault_status_watch">ELEVATED WATCH</string>
+    <string name="vault_status_lockdown">COMPROMISED LOCKDOWN</string>
+    <string name="vault_rotate_action">Rotate Keys</string>
+    <string name="vault_recover_action">Verify &amp; Restore</string>
+
+    <string name="probe_section_title">Live Telemetry Probe Injector</string>
+    <string name="probe_custom_button">Custom Flow</string>
+    <string name="feed_section_title">CoreKernel Live Anomaly Feed</string>
+    <string name="feed_empty_title">Awaiting Network Telemetry</string>
+    <string name="feed_empty_subtitle">Inject a deterministic probe above or launch a 33/33/33/1 self-audit cycle to inspect Shannon entropy, Hikari port enforcement, and IOC extraction.</string>
+
+    <string name="audit_screen_title">33/33/33/1 Self-Audit Engine</string>
+    <string name="audit_screen_subtitle">Deterministic Tier-1 validation across Baseline, Elevated, Critical, and SHTF EMF Redline vectors.</string>
+    <string name="audit_run_button">Run Self-Audit Cycle</string>
+    <string name="audit_cancel_button">Abort Cycle</string>
+    <string name="audit_history_title">Persisted Audit Verification Runs</string>
+    <string name="audit_empty_history">No batch simulation runs persisted yet. Select 1K, 10K, or 100K flows above to benchmark the deterministic engine.</string>
+
+    <string name="governance_screen_title">PurpleSec &amp; NIST AI RMF</string>
+    <string name="governance_screen_subtitle">Strategic Alignment Matrix (v0.9) • EU AI Act • ISO 42001 • Governance Cadence</string>
+    <string name="governance_cadence_title">Continuous Accountability Cadence</string>
+    <string name="governance_hikari_title">Hikari TCP/UDP Port Enforcement Blocklist</string>
+
+    <string name="journal_screen_title">Incident &amp; Evidence Journal</string>
+    <string name="journal_screen_subtitle">Local Room audit trail protected by the 4096-byte lexical SQL guard and SHA-256 provenance seals.</string>
+    <string name="journal_empty_title">No Persisted Verdicts</string>
+    <string name="journal_empty_subtitle">Evaluated flows and high-severity IOC artifacts will be persisted automatically here.</string>
+    <string name="export_share_chooser_title">Share SAKI Watermarked Evidence Report</string>
+</resources>
