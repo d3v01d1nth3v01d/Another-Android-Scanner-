@@ -27,14 +27,20 @@
         </activity>
 
         <!--
-            Disable default WorkManager auto-initialization so SakiApplication.workManagerConfiguration
-            supplies SakiWorkerFactory with explicit dependency injection.
+            Jetpack App Startup single-provider component graph:
+            - Registers AppContainerInitializer (which orders DataStore preferences, Room database,
+              and Keystore crypto vault initialization automatically).
+            - Disables default WorkManager auto-initialization so WorkManager stays lazily initialized
+              on-demand via SakiApplication.workManagerConfiguration with SakiWorkerFactory.
         -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
             android:exported="false"
             tools:node="merge">
+            <meta-data
+                android:name="com.saki.telemetry.startup.AppContainerInitializer"
+                android:value="androidx.startup" />
             <meta-data
                 android:name="androidx.work.WorkManagerInitializer"
                 android:value="androidx.startup"

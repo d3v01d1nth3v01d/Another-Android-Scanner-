@@ -33,28 +33,44 @@ data class BoundedFieldResult(
 class EvidenceBoundsPolicy(
     private val maxTextFieldBytes: Int = MAX_TEXT_FIELD_BYTES,
     private val maxIocJsonBytes: Int = MAX_IOC_JSON_BYTES,
-    val maxRetainedVerdicts: Int = DEFAULT_MAX_VERDICT_ROWS,
+    maxRetainedVerdicts: Int = DEFAULT_MAX_VERDICT_ROWS,
     val retentionMaxAgeMs: Long = DEFAULT_RETENTION_MAX_AGE_MS,
     val maxRetainedSimulationRuns: Int = DEFAULT_MAX_SIMULATION_RUNS
 ) {
     companion object {
         const val MAX_TEXT_FIELD_BYTES: Int = 4096
         const val MAX_IOC_JSON_BYTES: Int = 16_384
+        const val MIN_RETAINED_VERDICTS: Int = 50
         const val DEFAULT_MAX_VERDICT_ROWS: Int = 500
+        const val MAX_RETAINED_VERDICTS: Int = 2_000
         const val DEFAULT_MAX_SIMULATION_RUNS: Int = 50
         const val DEFAULT_RETENTION_MAX_AGE_MS: Long = 7L * 24L * 60L * 60L * 1000L // 7 days
         private const val TRUNCATION_SUFFIX = "...[TRUNCATED]"
     }
+
+    @Volatile
+    private var _maxRetainedVerdicts: Int = maxRetainedVerdicts
+
+    val maxRetainedVerdicts: Int
+        get() = _maxRetainedVerdicts
 
     private val json = Json { ignoreUnknownKeys = true }
 
     private val _stats = MutableStateFlow(
         PersistenceBoundsStats(
             maxTextFieldBytes = maxTextFieldBytes,
-            maxRetainedVerdicts = maxRetainedVerdicts
+            maxRetainedVerdicts = _maxRetainedVerdicts
         )
     )
     val stats: StateFlow<PersistenceBoundsStats> = _stats.asStateFlow()
+
+    fun updateMaxRetainedVerdicts(maxRows: Int) {
+        val clamped = maxRows.coerceIn(MIN_RETAINED_VERDICTS, MAX_RETAINED_VERDICTS)
+        _maxRetainedVerdicts = clamped
+        _stats.update { current ->
+            current.copy(maxRetainedVerdicts = clamped)
+        }
+    }
 
     /**
      * Preserves evidence content verbatim up to [maxTextFieldBytes] UTF-8 bytes without

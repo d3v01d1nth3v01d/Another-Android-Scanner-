@@ -10,12 +10,24 @@ import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 class TelemetryRepository(
-    private val dao: TelemetryDao,
+    private val verdictDao: VerdictDao,
+    private val simulationRunDao: SimulationRunDao,
+    private val governanceControlDao: GovernanceControlDao,
     private val boundsPolicy: EvidenceBoundsPolicy
 ) {
+    constructor(
+        database: SakiDatabase,
+        boundsPolicy: EvidenceBoundsPolicy
+    ) : this(
+        verdictDao = database.verdictDao(),
+        simulationRunDao = database.simulationRunDao(),
+        governanceControlDao = database.governanceControlDao(),
+        boundsPolicy = boundsPolicy
+    )
+
     private val json = Json { ignoreUnknownKeys = true }
 
-    val persistedVerdicts: Flow<List<FlowAnomalyVerdict>> = dao.observeVerdicts().map { rows ->
+    val persistedVerdicts: Flow<List<FlowAnomalyVerdict>> = verdictDao.observeVerdicts().map { rows ->
         rows.map { entity ->
             val iocs = runCatching {
                 json.decodeFromString<List<IocArtifact>>(entity.iocJson)
@@ -51,13 +63,14 @@ class TelemetryRepository(
         }
     }
 
-    val simulationRuns: Flow<List<SimulationRunEntity>> = dao.observeSimulationRuns()
+    val simulationRuns: Flow<List<SimulationRunEntity>> = simulationRunDao.observeSimulationRuns()
 
-    val governanceControls: Flow<List<GovernanceControlEntity>> = dao.observeGovernanceControls()
+    val governanceControls: Flow<List<GovernanceControlEntity>> = governanceControlDao.observeGovernanceControls()
 
     suspend fun persistVerdict(
         verdict: FlowAnomalyVerdict,
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        enforceRetentionNow: Boolean = true
     ) {
         val boundedFlowId = boundsPolicy.boundTextForStorage(verdict.flowId).value
         val boundedVector = boundsPolicy.boundTextForStorage(verdict.primaryVector).value
@@ -67,7 +80,7 @@ class TelemetryRepository(
             verdict.validationWarnings.take(16).map { it.take(256) }
         )
 
-        dao.insertVerdict(
+        verdictDao.insert(
             VerdictEntity(
                 flowId = boundedFlowId,
                 sourceIp = verdict.sourceIp.take(64),
@@ -90,31 +103,33 @@ class TelemetryRepository(
                 evaluatedAtEpochMs = verdict.evaluatedAtEpochMs
             )
         )
-        enforceRetention(nowEpochMs)
+        if (enforceRetentionNow) {
+            enforceRetention(nowEpochMs)
+        }
     }
 
     suspend fun persistSimulationRun(run: SimulationRunEntity) {
         val boundedRunId = boundsPolicy.boundTextForStorage(run.runId).value
-        dao.insertSimulationRun(run.copy(runId = boundedRunId))
-        val prunedRuns = dao.pruneExcessSimulationRuns(boundsPolicy.maxRetainedSimulationRuns)
+        simulationRunDao.insert(run.copy(runId = boundedRunId))
+        val prunedRuns = simulationRunDao.pruneExcessSimulationRuns(boundsPolicy.maxRetainedSimulationRuns)
         boundsPolicy.recordRowsPruned(prunedRuns)
     }
 
     suspend fun enforceRetention(nowEpochMs: Long = System.currentTimeMillis()): Int {
         val cutoff = nowEpochMs - boundsPolicy.retentionMaxAgeMs
-        val prunedExpired = dao.pruneVerdictsOlderThan(cutoff)
-        val prunedExcess = dao.pruneExcessVerdicts(boundsPolicy.maxRetainedVerdicts)
+        val prunedExpired = verdictDao.pruneVerdictsOlderThan(cutoff)
+        val prunedExcess = verdictDao.pruneExcessVerdicts(boundsPolicy.maxRetainedVerdicts)
         val totalPruned = prunedExpired + prunedExcess
         boundsPolicy.recordRowsPruned(totalPruned)
         return totalPruned
     }
 
     suspend fun clearPersistedVerdicts() {
-        dao.clearVerdicts()
+        verdictDao.clearVerdicts()
     }
 
     suspend fun toggleGovernanceControl(controlId: String, verified: Boolean) {
-        dao.updateGovernanceControlVerification(
+        governanceControlDao.updateGovernanceControlVerification(
             controlId = controlId,
             verified = verified,
             reviewedAt = System.currentTimeMillis()
@@ -122,7 +137,7 @@ class TelemetryRepository(
     }
 
     suspend fun ensureDefaultGovernanceControls() {
-        if (dao.countGovernanceControls() > 0) return
+        if (governanceControlDao.countGovernanceControls() > 0) return
         val now = System.currentTimeMillis()
         val controls = listOf(
             GovernanceControlEntity(
@@ -176,6 +191,6 @@ class TelemetryRepository(
                 lastReviewedEpochMs = now
             )
         )
-        dao.insertGovernanceControls(controls)
+        governanceControlDao.insertAllIgnore(controls)
     }
 }

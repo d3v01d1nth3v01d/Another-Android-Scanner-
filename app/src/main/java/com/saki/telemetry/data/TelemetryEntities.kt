@@ -4,6 +4,12 @@ import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
+/**
+ * Sealed marker interface implemented by all Room entities in the SAKI telemetry vault.
+ * Restricts [BaseTelemetryDao] type parameters to verified telemetry entity types.
+ */
+sealed interface TelemetryEntity
+
 @Entity(
     tableName = "telemetry_verdicts",
     indices = [Index(value = ["evaluatedAtEpochMs"])]
@@ -29,7 +35,7 @@ data class VerdictEntity(
     val signingKeyAlias: String,
     val detectorEngineId: String,
     val evaluatedAtEpochMs: Long
-)
+) : TelemetryEntity
 
 @Entity(
     tableName = "simulation_runs",
@@ -51,7 +57,7 @@ data class SimulationRunEntity(
     val flowsPerSecond: Long,
     val durationMs: Long,
     val completedAtEpochMs: Long
-)
+) : TelemetryEntity
 
 @Entity(tableName = "governance_controls")
 data class GovernanceControlEntity(
@@ -63,4 +69,4 @@ data class GovernanceControlEntity(
     val verificationArtifact: String,
     val isVerified: Boolean,
     val lastReviewedEpochMs: Long
-)
+) : TelemetryEntity

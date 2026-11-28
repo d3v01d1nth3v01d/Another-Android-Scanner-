@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.GppGood
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -45,6 +46,9 @@ import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -66,6 +70,7 @@ import androidx.navigation.compose.rememberNavController
 import com.saki.telemetry.R
 import com.saki.telemetry.core.SakProvenance
 import com.saki.telemetry.reporting.SakSecurityWatermarkOverlay
+import com.saki.telemetry.ui.components.SettingsSheetContent
 import com.saki.telemetry.ui.components.VerdictForensicSheetContent
 import com.saki.telemetry.ui.screens.AuditScreen
 import com.saki.telemetry.ui.screens.ComplianceScreen
@@ -147,8 +152,10 @@ fun SakiAppShell(
     val governanceControls by viewModel.governanceControls.collectAsStateWithLifecycle()
     val journalVerdicts by viewModel.filteredJournalVerdicts.collectAsStateWithLifecycle()
     val journalFilter by viewModel.journalFilter.collectAsStateWithLifecycle()
+    val appSettings by viewModel.appSettings.collectAsStateWithLifecycle()
     val watermarkEnabled by viewModel.watermarkEnabled.collectAsStateWithLifecycle()
     val selectedVerdict by viewModel.selectedVerdict.collectAsStateWithLifecycle()
+    var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
 
     val primaryGlow = MaterialTheme.colorScheme.primary
     val secondaryGlow = MaterialTheme.colorScheme.secondary
@@ -265,6 +272,18 @@ fun SakiAppShell(
                                 imageVector = Icons.Rounded.Share,
                                 contentDescription = stringResource(R.string.cd_export_report),
                                 tint = MaterialTheme.colorScheme.secondary
+                            )
+                        }
+                        IconButton(
+                            onClick = { showSettingsSheet = true },
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .testTag("top_settings_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Tune,
+                                contentDescription = stringResource(R.string.cd_open_settings),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -406,6 +425,26 @@ fun SakiAppShell(
                     verdict = verdict,
                     signatureVerified = viewModel.verifyVerdictSignature(verdict),
                     onDismiss = { viewModel.selectVerdict(null) }
+                )
+            }
+        }
+
+        if (showSettingsSheet) {
+            val settingsSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+            ModalBottomSheet(
+                onDismissRequest = { showSettingsSheet = false },
+                sheetState = settingsSheetState,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
+            ) {
+                SettingsSheetContent(
+                    settings = appSettings,
+                    onToggleWatermark = viewModel::toggleWatermark,
+                    onSetPersistProbes = viewModel::setPersistSimulatedProbes,
+                    onSetAutoRetention = viewModel::setAutoEnforceRetention,
+                    onSelectWorkload = viewModel::selectAuditWorkload,
+                    onSelectRetentionCap = viewModel::setMaxRetainedVerdicts,
+                    onResetDefaults = viewModel::resetAppSettings,
+                    onDismiss = { showSettingsSheet = false }
                 )
             }
         }

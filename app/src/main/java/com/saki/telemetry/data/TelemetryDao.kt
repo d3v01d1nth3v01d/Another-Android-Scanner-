@@ -7,33 +7,9 @@ import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 
 @Dao
-interface TelemetryDao {
-    @Query("SELECT * FROM telemetry_verdicts ORDER BY evaluatedAtEpochMs DESC, id DESC LIMIT 200")
-    fun observeVerdicts(): Flow<List<VerdictEntity>>
-
+interface TelemetryDao : VerdictDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertVerdict(verdict: VerdictEntity): Long
-
-    @Query("SELECT COUNT(*) FROM telemetry_verdicts")
-    suspend fun countVerdicts(): Int
-
-    @Query("DELETE FROM telemetry_verdicts WHERE evaluatedAtEpochMs < :cutoffEpochMs")
-    suspend fun pruneVerdictsOlderThan(cutoffEpochMs: Long): Int
-
-    @Query(
-        """
-        DELETE FROM telemetry_verdicts
-        WHERE id NOT IN (
-            SELECT id FROM telemetry_verdicts
-            ORDER BY evaluatedAtEpochMs DESC, id DESC
-            LIMIT :maxRows
-        )
-        """
-    )
-    suspend fun pruneExcessVerdicts(maxRows: Int): Int
-
-    @Query("DELETE FROM telemetry_verdicts")
-    suspend fun clearVerdicts()
 
     @Query("SELECT * FROM simulation_runs ORDER BY completedAtEpochMs DESC, id DESC LIMIT 30")
     fun observeSimulationRuns(): Flow<List<SimulationRunEntity>>

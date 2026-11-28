@@ -23,6 +23,9 @@ import com.saki.telemetry.core.SakProvenance
     exportSchema = true
 )
 abstract class SakiDatabase : RoomDatabase() {
+    abstract fun verdictDao(): VerdictDao
+    abstract fun simulationRunDao(): SimulationRunDao
+    abstract fun governanceControlDao(): GovernanceControlDao
     abstract fun telemetryDao(): TelemetryDao
 
     companion object {
