@@ -42,9 +42,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.saki.telemetry.R
-import com.saki.telemetry.data.SimulationRunEntity
 import com.saki.telemetry.engine.AuditProgressState
 import com.saki.telemetry.engine.AuditWorkloadSize
+import com.saki.telemetry.model.SimulationRunRecord
 import com.saki.telemetry.ui.theme.LocalSakiColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -53,7 +53,7 @@ import java.util.Locale
 @Composable
 fun AuditScreen(
     progress: AuditProgressState,
-    history: List<SimulationRunEntity>,
+    history: List<SimulationRunRecord>,
     onSelectWorkload: (AuditWorkloadSize) -> Unit,
     onStartAudit: () -> Unit,
     onAbortAudit: () -> Unit,
@@ -386,7 +386,7 @@ private fun BucketStatTile(
 }
 
 @Composable
-private fun SimulationHistoryCard(run: SimulationRunEntity) {
+private fun SimulationHistoryCard(run: SimulationRunRecord) {
     val extended = LocalSakiColors.current
     val fmt = SimpleDateFormat("MMM dd • HH:mm:ss", Locale.US)
 

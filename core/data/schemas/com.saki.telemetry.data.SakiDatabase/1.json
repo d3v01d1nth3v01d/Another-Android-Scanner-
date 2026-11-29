@@ -1,0 +1,329 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "61a7b4c7b7d457a60848c3ae11b6d947",
+    "entities": [
+      {
+        "tableName": "telemetry_verdicts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `flowId` TEXT NOT NULL, `sourceIp` TEXT NOT NULL, `destinationIp` TEXT NOT NULL, `destinationPort` INTEGER NOT NULL, `protocol` TEXT NOT NULL, `severityScore` REAL NOT NULL, `shannonEntropy` REAL NOT NULL, `threatTierName` TEXT NOT NULL, `primaryVector` TEXT NOT NULL, `explanation` TEXT NOT NULL, `hikariPortBlocked` INTEGER NOT NULL, `sensorFaultDetected` INTEGER NOT NULL, `isSimulated` INTEGER NOT NULL, `validationWarningsJson` TEXT NOT NULL, `iocJson` TEXT NOT NULL, `evidenceSignature` TEXT NOT NULL, `signingKeyAlias` TEXT NOT NULL, `detectorEngineId` TEXT NOT NULL, `evaluatedAtEpochMs` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "flowId",
+            "columnName": "flowId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sourceIp",
+            "columnName": "sourceIp",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "destinationIp",
+            "columnName": "destinationIp",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "destinationPort",
+            "columnName": "destinationPort",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "protocol",
+            "columnName": "protocol",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "severityScore",
+            "columnName": "severityScore",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shannonEntropy",
+            "columnName": "shannonEntropy",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "threatTierName",
+            "columnName": "threatTierName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "primaryVector",
+            "columnName": "primaryVector",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "explanation",
+            "columnName": "explanation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hikariPortBlocked",
+            "columnName": "hikariPortBlocked",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sensorFaultDetected",
+            "columnName": "sensorFaultDetected",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isSimulated",
+            "columnName": "isSimulated",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "validationWarningsJson",
+            "columnName": "validationWarningsJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "iocJson",
+            "columnName": "iocJson",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "evidenceSignature",
+            "columnName": "evidenceSignature",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "signingKeyAlias",
+            "columnName": "signingKeyAlias",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "detectorEngineId",
+            "columnName": "detectorEngineId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "evaluatedAtEpochMs",
+            "columnName": "evaluatedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_telemetry_verdicts_evaluatedAtEpochMs",
+            "unique": false,
+            "columnNames": [
+              "evaluatedAtEpochMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_telemetry_verdicts_evaluatedAtEpochMs` ON `${TABLE_NAME}` (`evaluatedAtEpochMs`)"
+          }
+        ]
+      },
+      {
+        "tableName": "simulation_runs",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `runId` TEXT NOT NULL, `totalFlows` INTEGER NOT NULL, `baselineCount` INTEGER NOT NULL, `baselinePassed` INTEGER NOT NULL, `elevatedCount` INTEGER NOT NULL, `elevatedPassed` INTEGER NOT NULL, `criticalCount` INTEGER NOT NULL, `criticalPassed` INTEGER NOT NULL, `faultCount` INTEGER NOT NULL, `faultPassed` INTEGER NOT NULL, `allAssertionsPassed` INTEGER NOT NULL, `flowsPerSecond` INTEGER NOT NULL, `durationMs` INTEGER NOT NULL, `completedAtEpochMs` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "runId",
+            "columnName": "runId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "totalFlows",
+            "columnName": "totalFlows",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "baselineCount",
+            "columnName": "baselineCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "baselinePassed",
+            "columnName": "baselinePassed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "elevatedCount",
+            "columnName": "elevatedCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "elevatedPassed",
+            "columnName": "elevatedPassed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "criticalCount",
+            "columnName": "criticalCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "criticalPassed",
+            "columnName": "criticalPassed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "faultCount",
+            "columnName": "faultCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "faultPassed",
+            "columnName": "faultPassed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "allAssertionsPassed",
+            "columnName": "allAssertionsPassed",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "flowsPerSecond",
+            "columnName": "flowsPerSecond",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationMs",
+            "columnName": "durationMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "completedAtEpochMs",
+            "columnName": "completedAtEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_simulation_runs_completedAtEpochMs",
+            "unique": false,
+            "columnNames": [
+              "completedAtEpochMs"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_simulation_runs_completedAtEpochMs` ON `${TABLE_NAME}` (`completedAtEpochMs`)"
+          }
+        ]
+      },
+      {
+        "tableName": "governance_controls",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`controlId` TEXT NOT NULL, `domain` TEXT NOT NULL, `frameworkRequirement` TEXT NOT NULL, `frameworkRef` TEXT NOT NULL, `sakiImplementation` TEXT NOT NULL, `verificationArtifact` TEXT NOT NULL, `isVerified` INTEGER NOT NULL, `lastReviewedEpochMs` INTEGER NOT NULL, PRIMARY KEY(`controlId`))",
+        "fields": [
+          {
+            "fieldPath": "controlId",
+            "columnName": "controlId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "domain",
+            "columnName": "domain",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "frameworkRequirement",
+            "columnName": "frameworkRequirement",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "frameworkRef",
+            "columnName": "frameworkRef",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sakiImplementation",
+            "columnName": "sakiImplementation",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "verificationArtifact",
+            "columnName": "verificationArtifact",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isVerified",
+            "columnName": "isVerified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastReviewedEpochMs",
+            "columnName": "lastReviewedEpochMs",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "controlId"
+          ]
+        }
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '61a7b4c7b7d457a60848c3ae11b6d947')"
+    ]
+  }
+}

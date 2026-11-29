@@ -19,6 +19,7 @@ import com.saki.telemetry.engine.FlowDetector
 import com.saki.telemetry.engine.HeuristicFlowDetector
 import com.saki.telemetry.engine.SakBatchSimulationController
 import com.saki.telemetry.engine.SakiWorkerFactory
+import com.saki.telemetry.model.TelemetryStore
 import com.saki.telemetry.startup.AppContainerInitializer
 
 class AppContainer(
@@ -37,7 +38,7 @@ class AppContainer(
     val boundsPolicy = EvidenceBoundsPolicy()
     val iocExtractor = IocExtractorEngine()
     val detector: FlowDetector = HeuristicFlowDetector(cryptoVault)
-    val repository = TelemetryRepository(
+    val repository: TelemetryStore = TelemetryRepository(
         verdictDao = database.verdictDao(),
         simulationRunDao = database.simulationRunDao(),
         governanceControlDao = database.governanceControlDao(),

@@ -4,10 +4,10 @@ import com.saki.telemetry.core.EvidenceBoundsPolicy
 import com.saki.telemetry.core.InMemoryHmacSigner
 import com.saki.telemetry.core.SakCryptoVault
 import com.saki.telemetry.core.SakProvenance
-import com.saki.telemetry.data.GovernanceControlEntity
 import com.saki.telemetry.engine.FlowTelemetryPayload
 import com.saki.telemetry.engine.HeuristicFlowDetector
 import com.saki.telemetry.engine.IocArtifact
+import com.saki.telemetry.model.GovernanceControl
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,7 +40,7 @@ class ReportWatermarkerTest {
         )
 
         val controls = listOf(
-            GovernanceControlEntity(
+            GovernanceControl(
                 controlId = "PSEC-01",
                 domain = "Crypto",
                 frameworkRequirement = "HMAC signing",
@@ -50,7 +50,7 @@ class ReportWatermarkerTest {
                 isVerified = true,
                 lastReviewedEpochMs = 1_760_000_000_000L
             ),
-            GovernanceControlEntity(
+            GovernanceControl(
                 controlId = "PSEC-02",
                 domain = "Retention",
                 frameworkRequirement = "Row cap",

@@ -1,0 +1,45 @@
+# Prevent VCS history, credentials, captures, and local build caches from entering Docker build context
+.git/
+.gitignore
+.idea/
+.gradle/
+.kotlin/
+build/
+**/build/
+build-logic/.gradle/
+local.properties
+gradle-local.properties
+
+# Secrets, signing keys, and environment configs (strict anti-leak policy)
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.crt
+*.cer
+keystore.properties
+signing.properties
+secrets.properties
+api-keys.properties
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+.env
+.env.*
+
+# Operational captures, logs, dumps, and generated artifacts
+*.pcap
+*.pcapng
+*.cap
+*.hprof
+*.dump
+*.log
+*.apk
+*.aab
+*.aar
+*telemetry-report*.txt
+*evidence-report*.txt
+.DS_Store
+Thumbs.db

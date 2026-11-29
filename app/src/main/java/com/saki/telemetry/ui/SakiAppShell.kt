@@ -17,12 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.BrandingWatermark
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.GppGood
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.rounded.Assessment
-import androidx.compose.material.icons.rounded.BrandingWatermark
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.GppGood
 import androidx.compose.material.icons.rounded.Key
@@ -260,7 +260,7 @@ fun SakiAppShell(
                                 .testTag("watermark_toggle_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.BrandingWatermark,
+                                imageVector = Icons.AutoMirrored.Rounded.BrandingWatermark,
                                 contentDescription = stringResource(R.string.cd_watermark_toggle),
                                 tint = if (watermarkEnabled) {
                                     MaterialTheme.colorScheme.primary

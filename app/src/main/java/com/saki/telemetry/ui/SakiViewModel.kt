@@ -8,14 +8,14 @@ import com.saki.telemetry.AppContainer
 import com.saki.telemetry.core.PersistenceBoundsStats
 import com.saki.telemetry.core.VaultSnapshot
 import com.saki.telemetry.data.AppSettings
-import com.saki.telemetry.data.GovernanceControlEntity
-import com.saki.telemetry.data.SimulationRunEntity
 import com.saki.telemetry.engine.AuditProgressState
 import com.saki.telemetry.engine.AuditWorkloadSize
 import com.saki.telemetry.engine.FlowAnomalyVerdict
 import com.saki.telemetry.engine.FlowTelemetryPayload
 import com.saki.telemetry.engine.GovernanceCadenceItem
 import com.saki.telemetry.engine.ThreatTier
+import com.saki.telemetry.model.GovernanceControl
+import com.saki.telemetry.model.SimulationRunRecord
 import com.saki.telemetry.reporting.ReportWatermarker
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -62,10 +62,10 @@ class SakiViewModel(
     val persistedVerdicts: StateFlow<List<FlowAnomalyVerdict>> = container.repository.persistedVerdicts
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val simulationRuns: StateFlow<List<SimulationRunEntity>> = container.repository.simulationRuns
+    val simulationRuns: StateFlow<List<SimulationRunRecord>> = container.repository.simulationRuns
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
-    val governanceControls: StateFlow<List<GovernanceControlEntity>> =
+    val governanceControls: StateFlow<List<GovernanceControl>> =
         container.repository.governanceControls
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

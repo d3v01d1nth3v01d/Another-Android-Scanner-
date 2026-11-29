@@ -1,0 +1,19 @@
+# Exclusive Repository Ownership & Change Control
+# All source code, build logic, security policies, and architecture files are exclusively
+# owned and approved by @d3v01d1nth3v01d (with owner-supervised project AI/API workflows).
+
+* @d3v01d1nth3v01d
+
+# High-sensitivity governance, build, and security surfaces
+/SECURITY.md @d3v01d1nth3v01d
+/Dockerfile @d3v01d1nth3v01d
+/.dockerignore @d3v01d1nth3v01d
+/.github/ @d3v01d1nth3v01d
+/build-logic/ @d3v01d1nth3v01d
+/gradle/ @d3v01d1nth3v01d
+/*.gradle.kts @d3v01d1nth3v01d
+/gradle.properties @d3v01d1nth3v01d
+/core/security/ @d3v01d1nth3v01d
+/core/data/ @d3v01d1nth3v01d
+/app/proguard-rules.pro @d3v01d1nth3v01d
+/app/src/main/AndroidManifest.xml @d3v01d1nth3v01d
