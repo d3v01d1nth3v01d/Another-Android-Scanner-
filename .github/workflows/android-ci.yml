@@ -16,25 +16,27 @@ concurrency:
 
 jobs:
   build-and-test:
-    name: Build, Lint & Unit Tests
+    name: Build, Style, Lint & Unit Tests
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@08eba0b27e820071cde6df949e0beb9ba4906955 # v4.3.0
+        with:
+          persist-credentials: false
 
       - name: Validate Gradle wrapper
-        uses: gradle/actions/wrapper-validation@v6
+        uses: gradle/actions/wrapper-validation@ac638b010cf58a27ee6c972d7336334ccaf61c96 # v4.4.1
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v6
+        uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v6
+        uses: gradle/actions/setup-gradle@ac638b010cf58a27ee6c972d7336334ccaf61c96 # v4.4.1
 
       - name: Ensure gradlew is executable
         run: chmod +x gradlew
@@ -48,7 +50,7 @@ jobs:
       - name: Check Kotlin code style with ktlint
         run: ./gradlew :app:ktlintCheck --stacktrace
 
-      - name: Run JVM unit tests (detector, crypto, serialization, Room, WorkManager)
+      - name: Run JVM unit tests (detector, crypto, serialization, Room, WorkManager, Startup, DataStore)
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
       - name: Run Android Lint
@@ -57,9 +59,9 @@ jobs:
       - name: Assemble debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
 
-      - name: Upload test and lint reports
+      - name: Upload test, style, and lint reports
         if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ci-reports
           path: |
@@ -72,7 +74,7 @@ jobs:
 
       - name: Upload Debug APK
         if: success()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: saki-telemetry-debug-apk
           path: app/build/outputs/apk/debug/*.apk

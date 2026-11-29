@@ -4,7 +4,6 @@ on:
   pull_request_target:
     branches:
       - main
-      - develop
 
 permissions: {}
 
@@ -18,7 +17,7 @@ jobs:
     steps:
       - name: Fetch Dependabot metadata
         id: metadata
-        uses: dependabot/fetch-metadata@__FETCH_METADATA_SHA__ # v3
+        uses: dependabot/fetch-metadata@08eff52bf64351f401fb50d4972fa95b9f2c2d1b # v2.4.0
 
       - name: Enable auto-merge for semver-patch updates only
         if: steps.metadata.outputs.update-type == 'version-update:semver-patch'
