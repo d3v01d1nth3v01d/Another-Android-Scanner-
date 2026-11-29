@@ -1,0 +1,11 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CyclomaticComplexMethod:BatchSimulationRunner.kt:BatchSimulationRunner$suspend fun runBatch: AuditProgressState</ID>
+    <ID>CyclomaticComplexMethod:HeuristicFlowDetector.kt:HeuristicFlowDetector$override fun evaluateFlowSync: FlowAnomalyVerdict</ID>
+    <ID>LongMethod:BatchSimulationRunner.kt:BatchSimulationRunner$suspend fun runBatch: AuditProgressState</ID>
+    <ID>LongMethod:HeuristicFlowDetector.kt:HeuristicFlowDetector$override fun evaluateFlowSync: FlowAnomalyVerdict</ID>
+    <ID>TooGenericExceptionCaught:SakBatchSimulationController.kt:SakBatchSimulationWorker$ex: Exception</ID>
+  </CurrentIssues>
+</SmellBaseline>

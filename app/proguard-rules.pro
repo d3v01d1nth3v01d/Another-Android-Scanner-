@@ -1,9 +1,10 @@
 # =============================================================================
-# SAKI Telemetry — R8 / ProGuard Release Minification Rules
+# SAKI Telemetry — R8 Full Mode / ProGuard Release Minification Rules
 # =============================================================================
 
-# Preserve debug metadata and reflection-critical class attributes
+# Preserve debug metadata and reflection-critical class attributes for R8 full mode
 -keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod, SourceFile, LineNumberTable
+-repackageclasses 'o'
 
 # Preserve @Keep annotated telemetry models, settings, and WorkManager workers
 -keep @androidx.annotation.Keep class * { *; }

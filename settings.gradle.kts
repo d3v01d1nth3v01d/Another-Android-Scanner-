@@ -22,3 +22,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "SakiTelemetry"
 include(":app")
+include(":baselineprofile")
