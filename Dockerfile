@@ -5,6 +5,7 @@
 FROM eclipse-temurin:21-jdk-noble AS android-toolchain
 
 ARG ANDROID_CMDLINE_TOOLS_URL="https://dl.google.com/android/repository/commandlinetools-linux-16111833_latest.zip"
+ARG ANDROID_CMDLINE_TOOLS_SHA256="REPLACE_WITH_GOOGLE_PUBLISHED_SHA256"
 ARG ANDROID_COMPILE_SDK="platforms;android-37.1"
 ARG ANDROID_BUILD_TOOLS="build-tools;36.0.0"
 
@@ -31,10 +32,12 @@ RUN apt-get update \
 # Install Android SDK command-line tools, accept licenses, and install pinned SDK components
 RUN mkdir -p "${ANDROID_HOME}/cmdline-tools" \
     && curl -fsSL "${ANDROID_CMDLINE_TOOLS_URL}" -o /tmp/cmdline-tools.zip \
+    && printf '%s  %s\n' "${ANDROID_CMDLINE_TOOLS_SHA256}" "/tmp/cmdline-tools.zip" > /tmp/cmdline-tools.zip.sha256 \
+    && sha256sum -c /tmp/cmdline-tools.zip.sha256 \
     && unzip -q /tmp/cmdline-tools.zip -d "${ANDROID_HOME}/cmdline-tools" \
     && mv "${ANDROID_HOME}/cmdline-tools/cmdline-tools" "${ANDROID_HOME}/cmdline-tools/latest" \
-    && rm -f /tmp/cmdline-tools.zip \
-    && yes | sdkmanager --sdk_root="${ANDROID_HOME}" --licenses >/dev/null 2>&1 || true \
+    && rm -f /tmp/cmdline-tools.zip /tmp/cmdline-tools.zip.sha256 \
+    && yes | sdkmanager --sdk_root="${ANDROID_HOME}" --licenses >/dev/null 2>&1 \
     && sdkmanager --sdk_root="${ANDROID_HOME}" \
         "platform-tools" \
         "${ANDROID_BUILD_TOOLS}" \
