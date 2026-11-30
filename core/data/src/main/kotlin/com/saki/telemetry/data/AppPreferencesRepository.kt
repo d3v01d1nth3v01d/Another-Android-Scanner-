@@ -37,7 +37,8 @@ data class AppSettings(
     val defaultAuditWorkload: AuditWorkloadSize = AuditWorkloadSize.ONE_K,
     val persistSimulatedProbes: Boolean = true,
     val autoEnforceRetention: Boolean = true,
-    val maxRetainedVerdicts: Int = EvidenceBoundsPolicy.DEFAULT_MAX_VERDICT_ROWS
+    val maxRetainedVerdicts: Int = EvidenceBoundsPolicy.DEFAULT_MAX_VERDICT_ROWS,
+    val autoPcapOnAlert: Boolean = true
 ) {
     companion object {
         const val DEFAULT_JOURNAL_FILTER: String = "ALL"
@@ -62,6 +63,7 @@ class AppPreferencesRepository(
         val PERSIST_SIMULATED_PROBES = booleanPreferencesKey("persist_simulated_probes")
         val AUTO_ENFORCE_RETENTION = booleanPreferencesKey("auto_enforce_retention")
         val MAX_RETAINED_VERDICTS = intPreferencesKey("max_retained_verdicts")
+        val AUTO_PCAP_ON_ALERT = booleanPreferencesKey("auto_pcap_on_alert")
     }
 
     val settings: Flow<AppSettings> = dataStore.data
@@ -91,7 +93,8 @@ class AppPreferencesRepository(
                 defaultAuditWorkload = workload,
                 persistSimulatedProbes = prefs[Keys.PERSIST_SIMULATED_PROBES] ?: true,
                 autoEnforceRetention = prefs[Keys.AUTO_ENFORCE_RETENTION] ?: true,
-                maxRetainedVerdicts = boundedMaxRows
+                maxRetainedVerdicts = boundedMaxRows,
+                autoPcapOnAlert = prefs[Keys.AUTO_PCAP_ON_ALERT] ?: true
             )
         }
 
@@ -132,6 +135,12 @@ class AppPreferencesRepository(
         )
         dataStore.edit { prefs ->
             prefs[Keys.MAX_RETAINED_VERDICTS] = clamped
+        }
+    }
+
+    suspend fun setAutoPcapOnAlert(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[Keys.AUTO_PCAP_ON_ALERT] = enabled
         }
     }
 

@@ -53,7 +53,7 @@ class TelemetryRepository(
                 threatTier = tier,
                 primaryVector = entity.primaryVector,
                 explanation = entity.explanation,
-                hikariPortBlocked = entity.hikariPortBlocked,
+                hikariRestrictedPortMatch = entity.hikariRestrictedPortMatch,
                 sensorFaultDetected = entity.sensorFaultDetected,
                 isSimulated = entity.isSimulated,
                 validationWarnings = warnings,
@@ -79,35 +79,31 @@ class TelemetryRepository(
         nowEpochMs: Long,
         enforceRetentionNow: Boolean
     ) {
-        val boundedFlowId = boundsPolicy.boundTextForStorage(verdict.flowId).value
-        val boundedVector = boundsPolicy.boundTextForStorage(verdict.primaryVector).value
-        val boundedExplanation = boundsPolicy.boundTextForStorage(verdict.explanation).value
-        val boundedIocJson = boundsPolicy.encodeBoundedIocJson(verdict.iocArtifacts)
-        val boundedWarningsJson = json.encodeToString(
-            verdict.validationWarnings.take(16).map { it.take(256) }
-        )
+        val bounded = boundsPolicy.boundVerdictForStorage(verdict)
+        val boundedIocJson = boundsPolicy.encodeBoundedIocJson(bounded.iocArtifacts)
+        val boundedWarningsJson = json.encodeToString(bounded.validationWarnings)
 
         verdictDao.insert(
             VerdictEntity(
-                flowId = boundedFlowId,
-                sourceIp = verdict.sourceIp.take(64),
-                destinationIp = verdict.destinationIp.take(64),
-                destinationPort = verdict.destinationPort,
-                protocol = verdict.protocol.take(16),
-                severityScore = verdict.severityScore,
-                shannonEntropy = verdict.shannonEntropy,
-                threatTierName = verdict.threatTier.name,
-                primaryVector = boundedVector,
-                explanation = boundedExplanation,
-                hikariPortBlocked = verdict.hikariPortBlocked,
-                sensorFaultDetected = verdict.sensorFaultDetected,
-                isSimulated = verdict.isSimulated,
+                flowId = bounded.flowId,
+                sourceIp = bounded.sourceIp,
+                destinationIp = bounded.destinationIp,
+                destinationPort = bounded.destinationPort,
+                protocol = bounded.protocol,
+                severityScore = bounded.severityScore,
+                shannonEntropy = bounded.shannonEntropy,
+                threatTierName = bounded.threatTier.name,
+                primaryVector = bounded.primaryVector,
+                explanation = bounded.explanation,
+                hikariRestrictedPortMatch = bounded.hikariRestrictedPortMatch,
+                sensorFaultDetected = bounded.sensorFaultDetected,
+                isSimulated = bounded.isSimulated,
                 validationWarningsJson = boundedWarningsJson,
                 iocJson = boundedIocJson,
-                evidenceSignature = verdict.evidenceSignature,
-                signingKeyAlias = verdict.signingKeyAlias,
-                detectorEngineId = verdict.detectorEngineId,
-                evaluatedAtEpochMs = verdict.evaluatedAtEpochMs
+                evidenceSignature = bounded.evidenceSignature,
+                signingKeyAlias = bounded.signingKeyAlias,
+                detectorEngineId = bounded.detectorEngineId,
+                evaluatedAtEpochMs = bounded.evaluatedAtEpochMs
             )
         )
         if (enforceRetentionNow) {
@@ -172,7 +168,7 @@ class TelemetryRepository(
                 domain = "Transparency & Scope",
                 frameworkRequirement = "Clear Simulation Labeling & Honest Capability Claims",
                 frameworkRef = "PurpleSec v0.9 §2.2 • EU AI Act Transparency",
-                sakiImplementation = "UI, manifest, and exported reports explicitly identify all telemetry as locally simulated with zero network-capture or hardware-sensor permissions.",
+                sakiImplementation = "Defaults to Stage 0 zero-permission local simulation; opt-in Stage 1 (local VpnService + standard sensors) and Stage 2 (Shizuku UID 2000) explicitly tag every live verdict and PCAP slice.",
                 verificationArtifact = "AndroidManifest.xml + README Scope Disclosure",
                 isVerified = true,
                 lastReviewedEpochMs = now

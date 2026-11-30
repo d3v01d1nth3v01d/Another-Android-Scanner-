@@ -1,5 +1,6 @@
 package com.saki.telemetry.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -28,7 +29,8 @@ data class VerdictEntity(
     val threatTierName: String,
     val primaryVector: String,
     val explanation: String,
-    val hikariPortBlocked: Boolean,
+    @ColumnInfo(name = "hikariPortBlocked")
+    val hikariRestrictedPortMatch: Boolean,
     val sensorFaultDetected: Boolean,
     val isSimulated: Boolean,
     val validationWarningsJson: String,

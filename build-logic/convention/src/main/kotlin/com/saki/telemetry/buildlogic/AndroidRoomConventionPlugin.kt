@@ -29,7 +29,7 @@ class AndroidRoomConventionPlugin : Plugin<Project> {
             }
 
             dependencies {
-                add("implementation", libs.findLibrary("androidx-room-runtime").get())
+                add("api", libs.findLibrary("androidx-room-runtime").get())
                 add("implementation", libs.findLibrary("androidx-room-ktx").get())
                 add("ksp", libs.findLibrary("androidx-room-compiler").get())
                 add("testImplementation", libs.findLibrary("androidx-room-testing").get())

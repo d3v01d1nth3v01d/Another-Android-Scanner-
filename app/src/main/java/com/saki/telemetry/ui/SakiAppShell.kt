@@ -158,6 +158,7 @@ fun SakiAppShell(
     val journalFilter by viewModel.journalFilter.collectAsStateWithLifecycle()
     val appSettings by viewModel.appSettings.collectAsStateWithLifecycle()
     val watermarkEnabled by viewModel.watermarkEnabled.collectAsStateWithLifecycle()
+    val liveStageState by viewModel.liveStageState.collectAsStateWithLifecycle()
     val selectedVerdict by viewModel.selectedVerdict.collectAsStateWithLifecycle()
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
 
@@ -243,8 +244,13 @@ fun SakiAppShell(
                                         modifier = Modifier.size(12.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
+                                    val stageSubtitle = if (liveStageState.activeStage == com.saki.telemetry.capture.TelemetryStage.STAGE_0_SIMULATION) {
+                                        "${SakProvenance.TELEMETRY_MODE} • ${vaultState.algorithm} (${vaultState.keyAlias})"
+                                    } else {
+                                        "${liveStageState.activeStage.label} • ${vaultState.algorithm} (${vaultState.keyAlias})"
+                                    }
                                     Text(
-                                        text = "${SakProvenance.TELEMETRY_MODE} • ${vaultState.algorithm} (${vaultState.keyAlias})",
+                                        text = stageSubtitle,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -445,6 +451,8 @@ fun SakiAppShell(
             ) {
                 SettingsSheetContent(
                     settings = appSettings,
+                    stageState = liveStageState,
+                    coordinator = viewModel.liveStageCoordinator,
                     onToggleWatermark = viewModel::toggleWatermark,
                     onSetPersistProbes = viewModel::setPersistSimulatedProbes,
                     onSetAutoRetention = viewModel::setAutoEnforceRetention,

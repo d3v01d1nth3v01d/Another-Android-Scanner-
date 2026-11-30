@@ -7,6 +7,7 @@ import com.saki.telemetry.SakiApplication
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -45,5 +46,19 @@ class AppStartupInitializerTest {
 
         val app = context as SakiApplication
         assertSame(first, app.container)
+    }
+
+    @Test
+    fun cryptoVaultInitializer_failsClosedWithoutTestFactoryWhenKeystoreUnavailable() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val previous = CryptoVaultInitializer.testVaultFactory
+        try {
+            CryptoVaultInitializer.testVaultFactory = null
+            assertThrows(IllegalStateException::class.java) {
+                CryptoVaultInitializer().create(context)
+            }
+        } finally {
+            CryptoVaultInitializer.testVaultFactory = previous
+        }
     }
 }

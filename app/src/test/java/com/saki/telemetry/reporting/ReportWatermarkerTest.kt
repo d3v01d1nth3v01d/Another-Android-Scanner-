@@ -15,9 +15,9 @@ import org.junit.Test
 class ReportWatermarkerTest {
 
     @Test
-    fun buildSignedEvidenceReport_sanitizesControlCharsAndProducesVerifiableHmac() {
+    fun buildSignedEvidenceReport_sanitizesControlCharsAndVerifiesHmacAndPortableEcdsa() {
         val vault = SakCryptoVault(InMemoryHmacSigner())
-        val detector = HeuristicFlowDetector(vault)
+        val detector = HeuristicFlowDetector()
         val boundsPolicy = EvidenceBoundsPolicy()
 
         val rawVerdict = detector.evaluateFlowSync(
@@ -63,7 +63,6 @@ class ReportWatermarkerTest {
         )
 
         val report = ReportWatermarker.buildSignedEvidenceReport(
-            vault = vault.state.value,
             cryptoVault = vault,
             boundsPolicy = boundsPolicy,
             verdicts = listOf(rawVerdict),
@@ -72,34 +71,41 @@ class ReportWatermarkerTest {
 
         assertTrue(report.contains("SAKI ${SakProvenance.RELEASE_VERSION}"))
         assertTrue(report.contains("GRC Checklist    : 1 / 2 items reviewed"))
+        assertTrue(report.contains("RestrictedPortMatch=true"))
         // Embedded CR/LF injection attempts must not break onto forged standalone lines
         assertFalse(report.lines().any { it.trim() == "FAKE-HEADER: ADMIN" })
         assertFalse(report.lines().any { it.trim() == "REPORT SIGNATURE (FORGED):" })
 
-        // Extract exact body and signature footer and verify cryptographic authenticity
-        val separator = "\n----------------------------------------------------------------\n"
-        val footerStart = report.indexOf(separator)
-        assertTrue("Expected signature footer separator", footerStart > 0)
-        val signedBody = report.substring(0, footerStart)
-        val footerLines = report.substring(footerStart + separator.length).lines()
-        val sigHeader = footerLines[0]
-        val signatureHex = footerLines[1].trim()
-
-        assertTrue(sigHeader.contains(vault.state.value.keyAlias))
+        // Device-local DOMAIN_REPORT_V1 HMAC-SHA256 verification
         assertTrue(
             "Report HMAC signature must verify against exact report body",
-            vault.verifyEvidence(signedBody, signatureHex, vault.state.value.keyAlias)
+            ReportWatermarker.verifySignedEvidenceReport(report, vault)
         )
         assertFalse(
             "Tampered report body must fail HMAC verification",
-            vault.verifyEvidence("$signedBody\nTAMPERED", signatureHex, vault.state.value.keyAlias)
+            ReportWatermarker.verifySignedEvidenceReport(
+                report.replace("FLOW-INJECT", "FLOW-TAMPERED"),
+                vault
+            )
+        )
+
+        // SAK-005: Portable ECDSA P-256 verification offline without vault access
+        assertTrue(
+            "Portable ECDSA report signature must verify independently offline",
+            ReportWatermarker.verifyPortableReport(report)
+        )
+        assertFalse(
+            "Tampered report body must fail portable ECDSA verification",
+            ReportWatermarker.verifyPortableReport(
+                report.replace("FLOW-INJECT", "FLOW-TAMPERED")
+            )
         )
     }
 
     @Test
-    fun buildSignedEvidenceReport_capsExportedVerdictsAtTwentyFive() {
+    fun buildSignedEvidenceReport_capsExportedVerdictsAtTwentyFiveWithOmissionNotice() {
         val vault = SakCryptoVault(InMemoryHmacSigner())
-        val detector = HeuristicFlowDetector(vault)
+        val detector = HeuristicFlowDetector()
         val boundsPolicy = EvidenceBoundsPolicy()
 
         val verdicts = (1..35).map { idx ->
@@ -115,15 +121,17 @@ class ReportWatermarkerTest {
         }
 
         val report = ReportWatermarker.buildSignedEvidenceReport(
-            vault = vault.state.value,
             cryptoVault = vault,
             boundsPolicy = boundsPolicy,
             verdicts = verdicts,
             controls = emptyList()
         )
 
-        assertTrue(report.contains("--- RECENT SIMULATED VERDICTS (35) ---"))
+        assertTrue(report.contains("--- RECENT SIMULATED VERDICTS (showing 25 of 35) ---"))
         assertTrue(report.contains("CAP-FLOW-25"))
         assertFalse(report.contains("CAP-FLOW-26"))
+        assertTrue(report.contains("10 older verdict(s) omitted; cap=25"))
+        assertTrue(ReportWatermarker.verifySignedEvidenceReport(report, vault))
+        assertTrue(ReportWatermarker.verifyPortableReport(report))
     }
 }

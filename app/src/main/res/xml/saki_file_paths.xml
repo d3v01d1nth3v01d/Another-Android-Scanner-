@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Restrict FileProvider URI grants strictly to alert-triggered PCAP slices -->
+    <files-path
+        name="saki_captures"
+        path="captures/" />
+</paths>

@@ -75,7 +75,7 @@
             "notNull": true
           },
           {
-            "fieldPath": "hikariPortBlocked",
+            "fieldPath": "hikariRestrictedPortMatch",
             "columnName": "hikariPortBlocked",
             "affinity": "INTEGER",
             "notNull": true

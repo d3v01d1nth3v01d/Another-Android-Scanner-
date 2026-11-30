@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.startup.AppInitializer
 import androidx.work.Configuration
 import androidx.work.WorkManager
+import com.saki.telemetry.core.AndroidKeystoreEcdsaReportSigner
 import com.saki.telemetry.core.AndroidKeystoreHmacSigner
 import com.saki.telemetry.core.EvidenceBoundsPolicy
 import com.saki.telemetry.core.IocExtractorEngine
@@ -32,12 +33,15 @@ class AppContainer(
         appContext = application.applicationContext,
         database = SakiDatabase.getInstance(application),
         preferencesRepository = AppPreferencesRepository(application.sakiPreferencesDataStore),
-        cryptoVault = SakCryptoVault(AndroidKeystoreHmacSigner.createOrFallback(application))
+        cryptoVault = SakCryptoVault(
+            signer = AndroidKeystoreHmacSigner.create(application),
+            portableReportSigner = AndroidKeystoreEcdsaReportSigner.create(application)
+        )
     )
 
     val boundsPolicy = EvidenceBoundsPolicy()
     val iocExtractor = IocExtractorEngine()
-    val detector: FlowDetector = HeuristicFlowDetector(cryptoVault)
+    val detector: FlowDetector = HeuristicFlowDetector()
     val repository: TelemetryStore = TelemetryRepository(
         verdictDao = database.verdictDao(),
         simulationRunDao = database.simulationRunDao(),
@@ -61,12 +65,24 @@ class AppContainer(
     val batchSimulationController = SakBatchSimulationController(
         workManagerProvider = { WorkManager.getInstance(appContext) }
     )
+    val liveStageCoordinator = com.saki.telemetry.capture.LiveTelemetryStageCoordinator(
+        context = appContext,
+        orchestrator = orchestrator,
+        preferencesRepository = preferencesRepository
+    )
 }
 
-class SakiApplication : Application(), Configuration.Provider {
+open class SakiApplication : Application(), Configuration.Provider {
     val container: AppContainer by lazy {
         AppInitializer.getInstance(this)
             .initializeComponent(AppContainerInitializer::class.java)
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        if (BuildConfig.DEBUG) {
+            timber.log.Timber.plant(timber.log.Timber.DebugTree())
+        }
     }
 
     override val workManagerConfiguration: Configuration

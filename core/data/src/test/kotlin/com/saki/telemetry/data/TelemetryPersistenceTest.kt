@@ -43,7 +43,7 @@ class TelemetryPersistenceTest {
         simulationRunDao = database.simulationRunDao()
         governanceControlDao = database.governanceControlDao()
         vault = SakCryptoVault(InMemoryHmacSigner())
-        detector = HeuristicFlowDetector(vault)
+        detector = HeuristicFlowDetector()
     }
 
     @After
@@ -56,7 +56,7 @@ class TelemetryPersistenceTest {
         val policy = EvidenceBoundsPolicy()
         val repo = TelemetryRepository(database, policy)
         val rawFlowId = "SQLI'; DROP TABLE telemetry_verdicts; --"
-        val verdict = detector.evaluateFlowSync(
+        val rawVerdict = detector.evaluateFlowSync(
             FlowTelemetryPayload(
                 flowId = rawFlowId,
                 sourceIp = "10.0.0.1",
@@ -70,20 +70,19 @@ class TelemetryPersistenceTest {
                 IocArtifact("RAW_SQL", "'; DROP TABLE audit; --", "HIGH")
             )
         )
+        val verdict = vault.signVerdict(policy.boundVerdictForStorage(rawVerdict))
 
         repo.persistVerdict(verdict, nowEpochMs = 1_760_000_000_000L)
 
         val persisted = repo.persistedVerdicts.first()
         assertEquals(1, persisted.size)
-        assertEquals(rawFlowId, persisted.first().flowId)
-        assertEquals("'; DROP TABLE audit; --", persisted.first().iocArtifacts.first().indicator)
-        assertTrue(
-            vault.verifyEvidence(
-                persisted.first().canonicalSigningMaterial(),
-                persisted.first().evidenceSignature,
-                persisted.first().signingKeyAlias
-            )
-        )
+        val loaded = persisted.first()
+        assertEquals(rawFlowId, loaded.flowId)
+        assertEquals("'; DROP TABLE audit; --", loaded.iocArtifacts.first().indicator)
+        assertTrue(vault.verifyVerdict(loaded))
+        // SAK-001: mutating stored IOCs or explanation after persistence must invalidate HMAC
+        org.junit.Assert.assertFalse(vault.verifyVerdict(loaded.copy(iocArtifacts = emptyList())))
+        org.junit.Assert.assertFalse(vault.verifyVerdict(loaded.copy(explanation = "TAMPERED")))
     }
 
     @Test
@@ -150,7 +149,7 @@ class TelemetryPersistenceTest {
             threatTierName = "BASELINE",
             primaryVector = "Normal HTTPS",
             explanation = "Baseline flow",
-            hikariPortBlocked = false,
+            hikariRestrictedPortMatch = false,
             sensorFaultDetected = false,
             isSimulated = true,
             validationWarningsJson = "[]",

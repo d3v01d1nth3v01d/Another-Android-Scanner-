@@ -2,9 +2,14 @@
 
 **Saki Telemetry** (*Another Android Scanner*) is a local Android **threat-detection simulation, heuristic rule engine, evidence-signing, and governance demonstrator** built on a modernized **Gradle 9.9.3 / AGP 9.5.3 / Kotlin 2.4.21** multi-module architecture with Jetpack Compose, Room 2.8.5, Preferences DataStore 1.3.0, WorkManager 2.12.0, Jetpack App Startup, Baseline Profiles, and Android Keystore HMAC-SHA256 signing.
 
-> **Scope & Transparency Notice — Simulated Telemetry Only**
+> **Architecture & Operational Stage Notice**
 >
-> Saki Telemetry is **not** a live Android network packet sniffer, VPN firewall, or hardware sensor monitor. [`app/src/main/AndroidManifest.xml`](app/src/main/AndroidManifest.xml) intentionally declares **zero network-capture, internet, or hardware-sensor permissions**. Every flow shown in the UI, batch benchmark, and exported report is synthetically generated or user-entered inside the app.
+> Saki Telemetry operates under a strictly tiered, least-privilege 3-Stage security architecture:
+> - **Stage 0 (Default - Zero Permissions)**: Purely isolated, deterministic heuristic simulation and cryptographic evidence demonstrator with zero runtime permissions required.
+> - **Stage 1 (Opt-In - Network & Sensory Telemetry)**: Local-only TUN inspection loop (`VpnService`), hardware magnetometer EMF sensing (`<=200Hz`, zero runtime permissions), and SHA-256 tamper-evident PCAP flight recorder slices (`filesDir/captures/`).
+> - **Stage 2 (Opt-In - Elevated Shizuku Diagnostic Bridge)**: Privileged read-only socket table audits over isolated AIDL UserService running in `app_process` (UID 2000).
+>
+> Saki Telemetry is equipped with an expanded early-warning heuristic detection engine tracking 27+ attack vectors (port sweeps, SQLi, XSS, RCE, SSRF, path traversal, deserialization, SYN floods, Slowloris, reflection amplification, network spikes, wireless rogue APs, BLE ATT sniffing, NFC relays, and rogue cellular IMSI catchers).
 
 > **Security, Privacy & Exclusive Authoring Policy**
 >

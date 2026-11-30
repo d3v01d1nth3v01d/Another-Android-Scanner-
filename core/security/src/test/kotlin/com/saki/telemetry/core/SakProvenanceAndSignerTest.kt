@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -72,17 +73,13 @@ class SakProvenanceAndSignerTest {
     }
 
     @Test
-    fun androidKeystoreHmacSigner_createOrFallbackProvidesWorkingSignerInJvmHost() {
+    fun androidKeystoreSigners_failClosedInJvmHostWithoutAndroidKeyStore() {
         val context = ApplicationProvider.getApplicationContext<Context>()
-        val signer = AndroidKeystoreHmacSigner.createOrFallback(context)
-        val payload = "FALLBACK_SIGNING_VECTOR".toByteArray(Charsets.UTF_8)
-
-        val meta = signer.currentMetadata()
-        val sig = signer.signHex(payload)
-
-        assertEquals(InMemoryHmacSigner.HMAC_ALGORITHM, meta.algorithm)
-        assertTrue(meta.storageBackend.isNotBlank())
-        assertTrue(signer.verifyHex(payload, sig, meta.keyAlias))
-        assertFalse(signer.verifyHex("TAMPERED".toByteArray(Charsets.UTF_8), sig, meta.keyAlias))
+        assertThrows(IllegalStateException::class.java) {
+            AndroidKeystoreHmacSigner.create(context)
+        }
+        assertThrows(IllegalStateException::class.java) {
+            AndroidKeystoreEcdsaReportSigner.create(context)
+        }
     }
 }

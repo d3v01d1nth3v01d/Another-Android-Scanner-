@@ -13,6 +13,12 @@ android {
         versionCode = 150
         versionName = "1.5.0-sim"
     }
+
+    buildFeatures {
+        // Scoped exclusively to :app for debug-only Timber gating and Stage 2 Shizuku AIDL
+        buildConfig = true
+        aidl = true
+    }
 }
 
 baselineProfile {
@@ -39,8 +45,12 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
+    implementation(libs.shizuku.api)
+    implementation(libs.shizuku.provider)
+    implementation(libs.timber)
 
     baselineProfile(projects.baselineprofile)
+    lintChecks(projects.lintChecks)
 
     debugImplementation(libs.leakcanary.android)
 

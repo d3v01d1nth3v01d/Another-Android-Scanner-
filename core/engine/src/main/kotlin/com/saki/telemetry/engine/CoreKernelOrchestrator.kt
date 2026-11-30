@@ -28,45 +28,68 @@ class CoreKernelOrchestrator(
     suspend fun evaluateAndOrchestrate(
         payload: FlowTelemetryPayload,
         persistToVault: Boolean = true,
-        enforceRetention: Boolean = true
+        enforceRetention: Boolean = true,
+        persistOnlyAnomalies: Boolean = false
     ): FlowAnomalyVerdict {
         val rawVerdict = detector.evaluateFlow(payload)
 
-        // IOC extraction gated at severity >= 7.0 or simulated sensor fault (64 KB payload cap)
+        // 1. Complete IOC extraction
         val iocs = iocExtractor.extractIfEligible(payload, rawVerdict)
-        val enrichedVerdict = rawVerdict.copy(iocArtifacts = iocs)
 
-        if (enrichedVerdict.severityScore >= 9.5f || enrichedVerdict.sensorFaultDetected) {
-            cryptoVault.rotateKeys(
+        // 2. Enforce storage bounds BEFORE signing so persisted records match signed bytes verbatim
+        val boundedUnsigned = boundsPolicy.boundVerdictForStorage(
+            rawVerdict.copy(iocArtifacts = iocs)
+        )
+
+        // 3. Sign the complete canonical binary payload atomically with the active key alias
+        val signed = cryptoVault.signWithActiveKey(SakCryptoVault.DOMAIN_VERDICT_V1) { meta ->
+            boundedUnsigned.canonicalSigningBytes(keyAliasOverride = meta.keyAlias)
+        }
+        val signedVerdict = boundedUnsigned.copy(
+            evidenceSignature = signed.signatureHex,
+            signingKeyAlias = signed.keyAlias
+        )
+
+        // 4. Escalate session state (throttled/gated to avoid Keystore alias exhaustion)
+        if (signedVerdict.severityScore >= 9.5f || signedVerdict.sensorFaultDetected) {
+            cryptoVault.escalateToSimulatedLockdown(
                 reason = String.format(
                     Locale.US,
                     "Simulated alert escalation: %s (score=%.1f)",
-                    enrichedVerdict.primaryVector,
-                    enrichedVerdict.severityScore
-                ),
-                simulatedLockdown = true
+                    signedVerdict.primaryVector,
+                    signedVerdict.severityScore
+                )
             )
-        } else if (enrichedVerdict.severityScore >= 7.0f) {
+        } else if (signedVerdict.severityScore >= 7.0f) {
             cryptoVault.markElevatedWatch()
         }
 
         _liveAnomalyFeed.update { current ->
-            (listOf(enrichedVerdict) + current).take(60)
+            (listOf(signedVerdict) + current).take(60)
         }
 
-        if (persistToVault) {
+        val shouldPersist = persistToVault && (
+            !persistOnlyAnomalies ||
+                signedVerdict.threatTier != ThreatTier.BASELINE ||
+                signedVerdict.sensorFaultDetected
+            )
+        if (shouldPersist) {
             repository.persistVerdict(
-                verdict = enrichedVerdict,
+                verdict = signedVerdict,
                 enforceRetentionNow = enforceRetention
             )
         }
 
-        return enrichedVerdict
+        return signedVerdict
     }
 
     fun verifyVerdictSignature(verdict: FlowAnomalyVerdict): Boolean {
-        return cryptoVault.verifyEvidence(
-            canonicalContent = verdict.canonicalSigningMaterial(),
+        if (verdict.evidenceSignature.isBlank() || verdict.signingKeyAlias.isBlank()) {
+            return false
+        }
+        return cryptoVault.verifyCanonicalBytes(
+            domain = SakCryptoVault.DOMAIN_VERDICT_V1,
+            payload = verdict.canonicalSigningBytes(),
             signatureHex = verdict.evidenceSignature,
             keyAlias = verdict.signingKeyAlias
         )

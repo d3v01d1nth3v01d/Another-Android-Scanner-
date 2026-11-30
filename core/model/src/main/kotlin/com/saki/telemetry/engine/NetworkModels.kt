@@ -3,7 +3,8 @@ package com.saki.telemetry.engine
 import androidx.annotation.Keep
 import com.saki.telemetry.core.SakProvenance
 import kotlinx.serialization.Serializable
-import java.util.Locale
+import java.io.ByteArrayOutputStream
+import java.io.DataOutputStream
 
 @Keep
 @Serializable
@@ -85,7 +86,7 @@ data class FlowAnomalyVerdict(
     val threatTier: ThreatTier,
     val primaryVector: String,
     val explanation: String,
-    val hikariPortBlocked: Boolean,
+    val hikariRestrictedPortMatch: Boolean,
     val sensorFaultDetected: Boolean,
     val isSimulated: Boolean = true,
     val validationWarnings: List<String> = emptyList(),
@@ -95,27 +96,61 @@ data class FlowAnomalyVerdict(
     val detectorEngineId: String = SakProvenance.DETECTOR_ENGINE_ID,
     val evaluatedAtEpochMs: Long = System.currentTimeMillis()
 ) {
+    companion object {
+        private const val CANONICAL_SCHEMA_VERSION = "SAKI-VERDICT-SCHEMA-V2"
+
+        private fun DataOutputStream.writeLengthPrefixedUtf8(value: String) {
+            val bytes = value.toByteArray(Charsets.UTF_8)
+            writeInt(bytes.size)
+            write(bytes)
+        }
+
+        private fun canonicalFloatBits(value: Float): Int = when {
+            value.isNaN() -> Float.NaN.toBits()
+            value == 0.0f -> 0
+            else -> value.toRawBits()
+        }
+    }
+
     /**
-     * Canonical deterministic payload authenticated by [evidenceSignature] under [signingKeyAlias].
+     * Length-prefixed binary representation covering every security-relevant field of this
+     * verdict (including narrative explanation, warnings, IOC artifacts, and signing key alias).
      */
-    fun canonicalSigningMaterial(): String {
-        val sev = String.format(Locale.US, "%.4f", severityScore)
-        val ent = String.format(Locale.US, "%.4f", shannonEntropy)
-        return listOf(
-            detectorEngineId,
-            if (isSimulated) "SIMULATED" else "COLLECTED",
-            flowId,
-            sourceIp,
-            destinationIp,
-            destinationPort.toString(),
-            protocol,
-            threatTier.name,
-            sev,
-            ent,
-            hikariPortBlocked.toString(),
-            sensorFaultDetected.toString(),
-            evaluatedAtEpochMs.toString()
-        ).joinToString(separator = "|")
+    fun canonicalSigningBytes(keyAliasOverride: String = signingKeyAlias): ByteArray {
+        val baos = ByteArrayOutputStream(512)
+        DataOutputStream(baos).use { out ->
+            out.writeLengthPrefixedUtf8(CANONICAL_SCHEMA_VERSION)
+            out.writeLengthPrefixedUtf8(detectorEngineId)
+            out.writeLengthPrefixedUtf8(keyAliasOverride)
+            out.writeByte(if (isSimulated) 1 else 0)
+            out.writeLengthPrefixedUtf8(flowId)
+            out.writeLengthPrefixedUtf8(sourceIp)
+            out.writeLengthPrefixedUtf8(destinationIp)
+            out.writeInt(destinationPort)
+            out.writeLengthPrefixedUtf8(protocol)
+            out.writeLengthPrefixedUtf8(threatTier.name)
+            out.writeInt(canonicalFloatBits(severityScore))
+            out.writeInt(canonicalFloatBits(shannonEntropy))
+            out.writeLengthPrefixedUtf8(primaryVector)
+            out.writeLengthPrefixedUtf8(explanation)
+            out.writeByte(if (hikariRestrictedPortMatch) 1 else 0)
+            out.writeByte(if (sensorFaultDetected) 1 else 0)
+            out.writeLong(evaluatedAtEpochMs)
+
+            out.writeInt(validationWarnings.size)
+            for (warning in validationWarnings) {
+                out.writeLengthPrefixedUtf8(warning)
+            }
+
+            out.writeInt(iocArtifacts.size)
+            for (ioc in iocArtifacts) {
+                out.writeLengthPrefixedUtf8(ioc.type)
+                out.writeLengthPrefixedUtf8(ioc.indicator)
+                out.writeLengthPrefixedUtf8(ioc.confidence)
+            }
+            out.flush()
+        }
+        return baos.toByteArray()
     }
 }
 

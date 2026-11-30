@@ -1,5 +1,6 @@
 package com.saki.telemetry.core
 
+import com.saki.telemetry.engine.FlowAnomalyVerdict
 import com.saki.telemetry.engine.IocArtifact
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -7,6 +8,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.util.Locale
 
 data class PersistenceBoundsStats(
     val totalFieldsChecked: Long = 0L,
@@ -24,11 +26,8 @@ data class BoundedFieldResult(
 )
 
 /**
- * Enforces deterministic storage size bounds without mutating or rewriting SQL-like tokens.
- *
- * SQL-injection protection is handled by Room's bound parameterized queries rather than
- * lexical string rewriting, preserving raw forensic/simulated evidence verbatim up to the
- * configured byte budget.
+ * Enforces deterministic storage size bounds prior to signing and persistence without
+ * mutating or rewriting SQL-like tokens.
  */
 class EvidenceBoundsPolicy(
     private val maxTextFieldBytes: Int = MAX_TEXT_FIELD_BYTES,
@@ -44,7 +43,7 @@ class EvidenceBoundsPolicy(
         const val DEFAULT_MAX_VERDICT_ROWS: Int = 500
         const val MAX_RETAINED_VERDICTS: Int = 2_000
         const val DEFAULT_MAX_SIMULATION_RUNS: Int = 50
-        const val DEFAULT_RETENTION_MAX_AGE_MS: Long = 7L * 24L * 60L * 60L * 1000L // 7 days
+        const val DEFAULT_RETENTION_MAX_AGE_MS: Long = 7L * 24L * 60L * 60L * 1000L
         private const val TRUNCATION_SUFFIX = "...[TRUNCATED]"
     }
 
@@ -70,6 +69,32 @@ class EvidenceBoundsPolicy(
         _stats.update { current ->
             current.copy(maxRetainedVerdicts = clamped)
         }
+    }
+
+    /**
+     * Applies all text and IOC size limits before cryptographic signing so persisted
+     * Room records match the signed canonical bytes verbatim on read-back.
+     */
+    fun boundVerdictForStorage(verdict: FlowAnomalyVerdict): FlowAnomalyVerdict {
+        val boundedIocs = boundIocArtifacts(
+            verdict.iocArtifacts.map { ioc ->
+                IocArtifact(
+                    type = boundTextForStorage(ioc.type).value,
+                    indicator = boundTextForStorage(ioc.indicator).value,
+                    confidence = boundTextForStorage(ioc.confidence).value
+                )
+            }
+        )
+        return verdict.copy(
+            flowId = boundTextForStorage(verdict.flowId).value,
+            sourceIp = boundTextForStorage(verdict.sourceIp).value,
+            destinationIp = boundTextForStorage(verdict.destinationIp).value,
+            protocol = boundTextForStorage(verdict.protocol).value,
+            primaryVector = boundTextForStorage(verdict.primaryVector).value,
+            explanation = boundTextForStorage(verdict.explanation).value,
+            validationWarnings = verdict.validationWarnings.map { boundTextForStorage(it).value },
+            iocArtifacts = boundedIocs
+        )
     }
 
     /**
@@ -114,28 +139,43 @@ class EvidenceBoundsPolicy(
     }
 
     /**
-     * Serializes IOC artifacts into valid JSON strictly within [maxIocJsonBytes] by dropping
-     * trailing items if necessary rather than slicing the JSON string mid-token.
+     * Returns the longest prefix of [artifacts] whose JSON serialization fits within
+     * [maxIocJsonBytes], using binary search in O(N log N) worst case.
+     */
+    fun boundIocArtifacts(artifacts: List<IocArtifact>): List<IocArtifact> {
+        if (artifacts.isEmpty()) return emptyList()
+        val fullSize = json.encodeToString(artifacts).toByteArray(Charsets.UTF_8).size
+        if (fullSize <= maxIocJsonBytes) return artifacts
+
+        var lo = 1
+        var hi = artifacts.size - 1
+        var best = 0
+        while (lo <= hi) {
+            val mid = (lo + hi) ushr 1
+            val size = json.encodeToString(artifacts.take(mid)).toByteArray(Charsets.UTF_8).size
+            if (size <= maxIocJsonBytes) {
+                best = mid
+                lo = mid + 1
+            } else {
+                hi = mid - 1
+            }
+        }
+
+        _stats.update { current ->
+            current.copy(
+                totalFieldsTruncated = current.totalFieldsTruncated + 1L,
+                lastEvent = "Capped IOC list from ${artifacts.size} to $best items within ${maxIocJsonBytes}B"
+            )
+        }
+        return if (best == 0) emptyList() else artifacts.take(best)
+    }
+
+    /**
+     * Serializes IOC artifacts into valid JSON strictly within [maxIocJsonBytes].
      */
     fun encodeBoundedIocJson(artifacts: List<IocArtifact>): String {
-        if (artifacts.isEmpty()) return "[]"
-        var count = artifacts.size
-        while (count > 0) {
-            val candidate = json.encodeToString(artifacts.take(count))
-            if (candidate.toByteArray(Charsets.UTF_8).size <= maxIocJsonBytes) {
-                if (count < artifacts.size) {
-                    _stats.update { current ->
-                        current.copy(
-                            totalFieldsTruncated = current.totalFieldsTruncated + 1L,
-                            lastEvent = "Capped IOC list from ${artifacts.size} to $count items within ${maxIocJsonBytes}B"
-                        )
-                    }
-                }
-                return candidate
-            }
-            count--
-        }
-        return "[]"
+        val bounded = boundIocArtifacts(artifacts)
+        return if (bounded.isEmpty()) "[]" else json.encodeToString(bounded)
     }
 
     fun recordRowsPruned(prunedCount: Int) {
@@ -149,15 +189,20 @@ class EvidenceBoundsPolicy(
     }
 
     /**
-     * Escapes control characters and line breaks when rendering untrusted strings into
-     * single-line plain-text report entries.
+     * Neutralizes ASCII/C1 control characters, Unicode line/paragraph separators, and
+     * BiDi override characters when rendering untrusted strings into single-line exports.
      */
     fun sanitizeForSingleLineExport(value: String): String {
         val sb = StringBuilder(value.length)
         for (ch in value) {
+            val code = ch.code
             when {
-                ch == '\r' || ch == '\n' || ch == '\t' -> sb.append(' ')
-                ch.code < 0x20 || ch.code == 0x7F -> sb.append("\\u%04x".format(java.util.Locale.US, ch.code))
+                ch == '\r' || ch == '\n' || ch == '\t' ||
+                    code == 0x0085 || code == 0x2028 || code == 0x2029 -> sb.append(' ')
+                code < 0x20 || code == 0x7F || code in 0x0080..0x009F ||
+                    code == 0x061C || code == 0x200E || code == 0x200F ||
+                    code in 0x202A..0x202E || code in 0x2066..0x2069 ->
+                    sb.append(String.format(Locale.US, "\\u%04x", code))
                 else -> sb.append(ch)
             }
         }

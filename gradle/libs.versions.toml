@@ -7,6 +7,7 @@ targetSdk = "36"
 
 # Core Build Toolchain (Gradle 9.9.3 + AGP 9.5.3 + Kotlin 2.4.21 + KSP 2.3.14)
 agp = "9.5.3"
+androidLint = "32.5.3"
 kotlin = "2.4.21"
 ksp = "2.3.14"
 
@@ -25,6 +26,8 @@ profileinstaller = "1.4.1"
 baselineProfile = "1.5.0"
 leakcanary = "2.14"
 ktlint = "1.8.0"
+shizuku = "13.1.5"
+timber = "5.0.1"
 
 # KotlinX
 kotlinxSerialization = "1.13.0"
@@ -66,11 +69,21 @@ androidx-startup-runtime = { group = "androidx.startup", name = "startup-runtime
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
 leakcanary-android = { group = "com.squareup.leakcanary", name = "leakcanary-android", version.ref = "leakcanary" }
 ktlint-cli = { group = "com.pinterest.ktlint", name = "ktlint-cli", version.ref = "ktlint" }
+shizuku-api = { group = "dev.rikka.shizuku", name = "api", version.ref = "shizuku" }
+shizuku-provider = { group = "dev.rikka.shizuku", name = "provider", version.ref = "shizuku" }
+timber = { group = "com.jakewharton.timber", name = "timber", version.ref = "timber" }
 
 # KotlinX (core for pure-JVM modules, android for app/Android modules)
 kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-serialization-json", version.ref = "kotlinxSerialization" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "coroutines" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+
+# Custom Android Lint Rules Module (:lint-checks)
+android-lint-api = { group = "com.android.tools.lint", name = "lint-api", version.ref = "androidLint" }
+android-lint-checks = { group = "com.android.tools.lint", name = "lint-checks", version.ref = "androidLint" }
+android-lint = { group = "com.android.tools.lint", name = "lint", version.ref = "androidLint" }
+android-lint-tests = { group = "com.android.tools.lint", name = "lint-tests", version.ref = "androidLint" }
+android-testutils = { group = "com.android.tools", name = "testutils", version.ref = "androidLint" }
 
 # Testing & Benchmarking Libraries
 junit = { group = "junit", name = "junit", version.ref = "junit" }

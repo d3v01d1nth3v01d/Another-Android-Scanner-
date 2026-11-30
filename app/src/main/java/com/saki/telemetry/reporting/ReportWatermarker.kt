@@ -23,26 +23,46 @@ import com.saki.telemetry.engine.FlowAnomalyVerdict
 import com.saki.telemetry.model.GovernanceControl
 
 object ReportWatermarker {
+    const val MAX_EXPORTED_VERDICTS: Int = EvidenceReportBuilder.MAX_EXPORTED_VERDICTS
+
     fun buildSignedEvidenceReport(
-        vault: VaultSnapshot,
         cryptoVault: SakCryptoVault,
         boundsPolicy: EvidenceBoundsPolicy,
         verdicts: List<FlowAnomalyVerdict>,
         controls: List<GovernanceControl>
     ): String = EvidenceReportBuilder.buildSignedEvidenceReport(
-        vault = vault,
         cryptoVault = cryptoVault,
         boundsPolicy = boundsPolicy,
         verdicts = verdicts,
         controls = controls
     )
 
+    @Deprecated(
+        message = "VaultSnapshot is now captured atomically inside SakCryptoVault; drop the vault parameter.",
+        replaceWith = ReplaceWith("buildSignedEvidenceReport(cryptoVault, boundsPolicy, verdicts, controls)")
+    )
+    fun buildSignedEvidenceReport(
+        @Suppress("UNUSED_PARAMETER") vault: VaultSnapshot,
+        cryptoVault: SakCryptoVault,
+        boundsPolicy: EvidenceBoundsPolicy,
+        verdicts: List<FlowAnomalyVerdict>,
+        controls: List<GovernanceControl>
+    ): String = buildSignedEvidenceReport(cryptoVault, boundsPolicy, verdicts, controls)
+
+    fun verifySignedEvidenceReport(
+        reportText: String,
+        cryptoVault: SakCryptoVault
+    ): Boolean = EvidenceReportBuilder.verifySignedEvidenceReport(reportText, cryptoVault)
+
+    fun verifyPortableReport(reportText: String): Boolean =
+        EvidenceReportBuilder.verifyPortableReport(reportText)
+
     fun shareEvidenceReport(context: Context, reportText: String) {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(
                 Intent.EXTRA_SUBJECT,
-                "SAKI ${SakProvenance.RELEASE_VERSION} Simulated Telemetry Report (HMAC-SHA256 Signed)"
+                "SAKI ${SakProvenance.RELEASE_VERSION} Simulated Telemetry Report (HMAC-SHA256 + ECDSA P-256 Signed)"
             )
             putExtra(Intent.EXTRA_TEXT, reportText)
         }

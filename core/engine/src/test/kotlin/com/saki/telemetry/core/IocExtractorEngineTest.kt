@@ -15,8 +15,7 @@ class IocExtractorEngineTest {
 
     @Before
     fun setUp() {
-        val vault = SakCryptoVault(InMemoryHmacSigner())
-        detector = HeuristicFlowDetector(vault)
+        detector = HeuristicFlowDetector()
         extractor = IocExtractorEngine()
     }
 

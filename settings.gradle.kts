@@ -33,6 +33,7 @@ enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 include(":app")
 include(":baselineprofile")
+include(":lint-checks")
 include(":core:model")
 include(":core:engine")
 include(":core:security")

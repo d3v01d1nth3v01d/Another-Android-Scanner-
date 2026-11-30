@@ -41,6 +41,8 @@ private val RETENTION_CAP_OPTIONS = listOf(100, 500, 1_000)
 @Composable
 fun SettingsSheetContent(
     settings: AppSettings,
+    stageState: com.saki.telemetry.capture.LiveStageUiState? = null,
+    coordinator: com.saki.telemetry.capture.LiveTelemetryStageCoordinator? = null,
     onToggleWatermark: () -> Unit,
     onSetPersistProbes: (Boolean) -> Unit,
     onSetAutoRetention: (Boolean) -> Unit,
@@ -98,6 +100,13 @@ fun SettingsSheetContent(
         }
 
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        if (stageState != null) {
+            LiveTelemetryStageCard(
+                stageState = stageState,
+                coordinator = coordinator
+            )
+        }
 
         SettingsToggleRow(
             title = stringResource(R.string.settings_watermark_title),

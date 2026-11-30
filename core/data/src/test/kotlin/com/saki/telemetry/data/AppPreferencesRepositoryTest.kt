@@ -51,6 +51,7 @@ class AppPreferencesRepositoryTest {
         assertTrue(settings.persistSimulatedProbes)
         assertTrue(settings.autoEnforceRetention)
         assertEquals(EvidenceBoundsPolicy.DEFAULT_MAX_VERDICT_ROWS, settings.maxRetainedVerdicts)
+        assertTrue(settings.autoPcapOnAlert)
     }
 
     @Test
@@ -63,6 +64,7 @@ class AppPreferencesRepositoryTest {
         repo.setPersistSimulatedProbes(false)
         repo.setAutoEnforceRetention(false)
         repo.setMaxRetainedVerdicts(1_000)
+        repo.setAutoPcapOnAlert(false)
 
         val updated = repo.settings.first()
         assertFalse(updated.watermarkEnabled)
@@ -71,6 +73,7 @@ class AppPreferencesRepositoryTest {
         assertFalse(updated.persistSimulatedProbes)
         assertFalse(updated.autoEnforceRetention)
         assertEquals(1_000, updated.maxRetainedVerdicts)
+        assertFalse(updated.autoPcapOnAlert)
 
         repo.resetToDefaults()
         val reset = repo.settings.first()

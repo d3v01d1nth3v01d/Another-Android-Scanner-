@@ -31,6 +31,77 @@ class SakCryptoVaultTest {
     }
 
     @Test
+    fun domainSeparation_rejectsCrossDomainSignatureReplay() {
+        val vault = SakCryptoVault(InMemoryHmacSigner())
+        val payload = "shared-canonical-bytes".toByteArray(Charsets.UTF_8)
+
+        val verdictSig = vault.signCanonicalBytes(SakCryptoVault.DOMAIN_VERDICT_V1, payload)
+
+        assertTrue(
+            vault.verifyCanonicalBytes(
+                SakCryptoVault.DOMAIN_VERDICT_V1,
+                payload,
+                verdictSig.signatureHex,
+                verdictSig.keyAlias
+            )
+        )
+        assertFalse(
+            vault.verifyCanonicalBytes(
+                SakCryptoVault.DOMAIN_REPORT_V1,
+                payload,
+                verdictSig.signatureHex,
+                verdictSig.keyAlias
+            )
+        )
+        assertFalse(
+            vault.verifyCanonicalBytes(
+                SakCryptoVault.DOMAIN_RAW_V1,
+                payload,
+                verdictSig.signatureHex,
+                verdictSig.keyAlias
+            )
+        )
+    }
+
+    @Test
+    fun escalateToSimulatedLockdown_throttlesRapidRotationsViaCooldown() {
+        var nowMs = 1_000_000L
+        val vault = SakCryptoVault(
+            signer = InMemoryHmacSigner(),
+            lockdownRotationCooldownMs = 60_000L,
+            clockMs = { nowMs }
+        )
+        val genInitial = vault.state.value.keyGeneration
+
+        // First escalation rotates once and enters SIMULATED_LOCKDOWN
+        val firstLockdown = vault.escalateToSimulatedLockdown("First critical alert")
+        assertEquals(SessionAuthState.SIMULATED_LOCKDOWN, firstLockdown.authState)
+        assertEquals(genInitial + 1, firstLockdown.keyGeneration)
+
+        // Repeated escalations while already in SIMULATED_LOCKDOWN do not burn extra keys
+        val repeatWhileLocked = vault.escalateToSimulatedLockdown("Burst alert #2")
+        assertEquals(genInitial + 1, repeatWhileLocked.keyGeneration)
+
+        // Restore nominal (rotates key -> genInitial + 2), then immediately escalate within cooldown
+        val restored = vault.restoreNominalSession()
+        assertEquals(SessionAuthState.NOMINAL, restored.authState)
+        assertEquals(genInitial + 2, restored.keyGeneration)
+
+        nowMs += 5_000L // within 60s cooldown
+        val throttled = vault.escalateToSimulatedLockdown("Rapid re-escalation")
+        assertEquals(SessionAuthState.SIMULATED_LOCKDOWN, throttled.authState)
+        assertEquals(genInitial + 2, throttled.keyGeneration)
+        assertTrue(throttled.lastRotationReason.contains("cooldown"))
+
+        // After cooldown expires and session restored, escalation rotates normally again
+        vault.restoreNominalSession() // genInitial + 3
+        nowMs += 65_000L
+        val afterCooldown = vault.escalateToSimulatedLockdown("Post-cooldown alert")
+        assertEquals(SessionAuthState.SIMULATED_LOCKDOWN, afterCooldown.authState)
+        assertEquals(genInitial + 4, afterCooldown.keyGeneration)
+    }
+
+    @Test
     fun rotateKeys_createsNewKeyWhileRetainingVerificationForPriorAlias() {
         val vault = SakCryptoVault(InMemoryHmacSigner())
         val initialSnapshot = vault.state.value
@@ -55,5 +126,28 @@ class SakCryptoVaultTest {
         val restored = vault.restoreNominalSession()
         assertEquals(SessionAuthState.NOMINAL, restored.authState)
         assertEquals(rotatedSnapshot.keyGeneration + 1, restored.keyGeneration)
+    }
+
+    @Test
+    fun portableEcdsaReportSigning_verifiesOfflineWithoutPrivateKey() {
+        val vault = SakCryptoVault(InMemoryHmacSigner())
+        val body = "SAKI PORTABLE REPORT BODY\nFLOW-1\n"
+        val portable = vault.signPortableReport(body)
+
+        assertEquals(PortableEcdsaVerifier.ECDSA_ALGORITHM, portable.algorithm)
+        assertTrue(
+            PortableEcdsaVerifier.verify(
+                payload = body.toByteArray(Charsets.UTF_8),
+                signatureBase64 = portable.signatureBase64,
+                publicKeySpkiBase64 = portable.publicKeySpkiBase64
+            )
+        )
+        assertFalse(
+            PortableEcdsaVerifier.verify(
+                payload = "${body}TAMPERED".toByteArray(Charsets.UTF_8),
+                signatureBase64 = portable.signatureBase64,
+                publicKeySpkiBase64 = portable.publicKeySpkiBase64
+            )
+        )
     }
 }

@@ -67,7 +67,7 @@ class CoreKernelOrchestratorAndViewModelTest {
         vault = SakCryptoVault(InMemoryHmacSigner())
         boundsPolicy = EvidenceBoundsPolicy()
         repository = TelemetryRepository(database, boundsPolicy)
-        val detector = HeuristicFlowDetector(vault)
+        val detector = HeuristicFlowDetector()
         orchestrator = CoreKernelOrchestrator(
             detector = detector,
             cryptoVault = vault,

@@ -138,9 +138,8 @@ class BatchSimulationRunner(
         }
 
         if (faultPass > 0) {
-            cryptoVault.rotateKeys(
-                reason = "Batch simulation $runId fault-injection assertions verified ($faultPass/$faultTarget)",
-                simulatedLockdown = true
+            cryptoVault.escalateToSimulatedLockdown(
+                reason = "Batch simulation $runId fault-injection assertions verified ($faultPass/$faultTarget)"
             )
         }
 

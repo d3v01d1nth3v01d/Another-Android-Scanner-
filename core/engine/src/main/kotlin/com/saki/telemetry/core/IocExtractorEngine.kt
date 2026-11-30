@@ -43,11 +43,11 @@ class IocExtractorEngine {
             )
         )
 
-        if (verdict.hikariPortBlocked) {
+        if (verdict.hikariRestrictedPortMatch) {
             findings.add(
                 IocArtifact(
                     type = "HIKARI_PORT",
-                    indicator = "Policy-restricted port ${verdict.destinationPort} (${verdict.protocol})",
+                    indicator = "Policy-restricted port match ${verdict.destinationPort} (${verdict.protocol})",
                     confidence = "HIGH"
                 )
             )
@@ -101,6 +101,64 @@ class IocExtractorEngine {
                     type = "WIFI_TOF",
                     indicator = String.format(Locale.US, "Simulated TOF anomaly %.1fm", payload.wifiTofMeters),
                     confidence = "MEDIUM"
+                )
+            )
+        }
+
+        if (verdict.primaryVector.contains("Command Injection")) {
+            findings.add(
+                IocArtifact(
+                    type = "RCE_COMMAND",
+                    indicator = "Shell command execution indicator in payload",
+                    confidence = "HIGH"
+                )
+            )
+        } else if (verdict.primaryVector.contains("SQL Injection")) {
+            findings.add(
+                IocArtifact(
+                    type = "SQLI_SYNTAX",
+                    indicator = "SQL injection tautology/enumeration syntax",
+                    confidence = "HIGH"
+                )
+            )
+        } else if (verdict.primaryVector.contains("Server-Side Request Forgery")) {
+            findings.add(
+                IocArtifact(
+                    type = "SSRF_TARGET",
+                    indicator = "Privileged metadata or loopback service target",
+                    confidence = "HIGH"
+                )
+            )
+        } else if (verdict.primaryVector.contains("Path & Directory Traversal")) {
+            findings.add(
+                IocArtifact(
+                    type = "PATH_TRAVERSAL",
+                    indicator = "Directory traversal sequence / sensitive path access",
+                    confidence = "HIGH"
+                )
+            )
+        } else if (verdict.primaryVector.contains("IMSI Catcher")) {
+            findings.add(
+                IocArtifact(
+                    type = "ROGUE_CELLULAR",
+                    indicator = "2G downgrade or IMSI catcher identity probe signature",
+                    confidence = "HIGH"
+                )
+            )
+        } else if (verdict.primaryVector.contains("EMF Anomaly")) {
+            findings.add(
+                IocArtifact(
+                    type = "CLOSE_ACCESS_EMF",
+                    indicator = String.format(Locale.US, "Magnetic field surge anomaly (EMF=%.2f)", payload.emfSensorReading),
+                    confidence = "HIGH"
+                )
+            )
+        } else if (verdict.primaryVector.contains("Evil Twin")) {
+            findings.add(
+                IocArtifact(
+                    type = "EVIL_TWIN_AP",
+                    indicator = "802.11 deauthentication flood or rogue beacon detected",
+                    confidence = "HIGH"
                 )
             )
         }

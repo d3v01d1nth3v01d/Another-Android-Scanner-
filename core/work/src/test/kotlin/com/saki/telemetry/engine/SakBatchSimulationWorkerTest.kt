@@ -53,7 +53,7 @@ class SakBatchSimulationWorkerTest {
         val boundsPolicy = EvidenceBoundsPolicy()
         repository = TelemetryRepository(database, boundsPolicy)
         vault = SakCryptoVault(InMemoryHmacSigner())
-        val detector = HeuristicFlowDetector(vault)
+        val detector = HeuristicFlowDetector()
         val orchestrator = CoreKernelOrchestrator(
             detector = detector,
             cryptoVault = vault,

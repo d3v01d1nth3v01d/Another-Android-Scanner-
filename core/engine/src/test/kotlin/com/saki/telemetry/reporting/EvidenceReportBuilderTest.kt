@@ -14,9 +14,9 @@ import org.junit.Test
 class EvidenceReportBuilderTest {
 
     @Test
-    fun buildSignedEvidenceReport_sanitizesUntrustedLinesAndProducesVerifiableHmac() {
+    fun buildSignedEvidenceReport_sanitizesUntrustedLinesAndVerifiesDualHmacAndPortableEcdsa() {
         val vault = SakCryptoVault(InMemoryHmacSigner())
-        val detector = HeuristicFlowDetector(vault)
+        val detector = HeuristicFlowDetector()
         val policy = EvidenceBoundsPolicy()
 
         val verdict = detector.evaluateFlowSync(
@@ -29,7 +29,7 @@ class EvidenceReportBuilderTest {
                 timestampEpochMs = 1_760_000_000_000L
             )
         ).copy(
-            iocArtifacts = listOf(IocArtifact("TEST", "line1\nline2\u0007", "HIGH"))
+            iocArtifacts = listOf(IocArtifact("TEST", "line1\nline2\u0007\u202Ertl", "HIGH"))
         )
 
         val controls = listOf(
@@ -46,7 +46,6 @@ class EvidenceReportBuilderTest {
         )
 
         val report = EvidenceReportBuilder.buildSignedEvidenceReport(
-            vault = vault.state.value,
             cryptoVault = vault,
             boundsPolicy = policy,
             verdicts = listOf(verdict),
@@ -54,18 +53,19 @@ class EvidenceReportBuilderTest {
             nowEpochMs = 1_760_000_000_000L
         )
 
-        val splitMarker = "\n----------------------------------------------------------------\nREPORT SIGNATURE"
-        val bodyEndIndex = report.indexOf(splitMarker)
-        assertTrue("Expected report signature footer", bodyEndIndex > 0)
-        val body = report.substring(0, bodyEndIndex)
-        val lines = report.lines()
-        val sigHeaderIndex = lines.indexOfFirst { it.startsWith("REPORT SIGNATURE (") }
-        val signatureHex = lines[sigHeaderIndex + 1].trim()
-
         assertTrue(report.contains("NOTICE: ALL FLOWS ARE SYNTHETIC / SIMULATED"))
-        assertFalse(body.contains("\r"))
-        assertTrue(body.contains("FLOW-1  INJECTED HEADER"))
-        assertTrue(body.contains("line1 line2\\u0007"))
-        assertTrue(vault.verifyEvidence(body, signatureHex, vault.state.value.keyAlias))
+        assertTrue(report.contains("RestrictedPortMatch=true"))
+        assertFalse(report.contains("\r"))
+        assertTrue(report.contains("FLOW-1  INJECTED HEADER"))
+        assertTrue(report.contains("line1 line2\\u0007\\u202ertl"))
+
+        // Device-local DOMAIN_REPORT_V1 HMAC-SHA256 verification
+        assertTrue(EvidenceReportBuilder.verifySignedEvidenceReport(report, vault))
+        assertFalse(EvidenceReportBuilder.verifySignedEvidenceReport(report.replace("FLOW-1", "FLOW-9"), vault))
+
+        // SAK-005: Independent offline ECDSA P-256 verification (zero vault / private key required)
+        assertTrue(EvidenceReportBuilder.verifyPortableReport(report))
+        assertFalse(EvidenceReportBuilder.verifyPortableReport(report.replace("FLOW-1", "FLOW-9")))
+        assertFalse(EvidenceReportBuilder.verifyPortableReport("UNSIGNED REPORT"))
     }
 }

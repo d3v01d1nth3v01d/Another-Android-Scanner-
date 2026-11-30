@@ -99,8 +99,8 @@ jobs:
             yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           fi
 
-      - name: Run pure-JVM domain & engine tests (zero Android SDK overhead)
-        run: ./gradlew :core:model:test :core:engine:test --no-scan --stacktrace
+      - name: Run pure-JVM domain, engine & lint-check tests (zero Android SDK overhead)
+        run: ./gradlew :lint-checks:test :core:model:test :core:engine:test --no-scan --stacktrace
 
       - name: Run Android module & app unit tests (Keystore, Room, WorkManager)
         run: ./gradlew :core:security:testDebugUnitTest :core:data:testDebugUnitTest :core:work:testDebugUnitTest :app:testDebugUnitTest --no-scan --stacktrace

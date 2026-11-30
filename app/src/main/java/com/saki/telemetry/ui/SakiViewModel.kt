@@ -43,7 +43,7 @@ enum class JournalFilter(val label: String) {
     ALL("All"),
     CRITICAL_PLUS("Critical+"),
     FAULT_ONLY("Fault Input"),
-    HIKARI_BLOCKED("Restricted Port")
+    HIKARI_RESTRICTED_MATCH("Policy Port Match")
 }
 
 class SakiViewModel(
@@ -55,6 +55,8 @@ class SakiViewModel(
     val liveAnomalyFeed: StateFlow<List<FlowAnomalyVerdict>> = container.orchestrator.liveAnomalyFeed
     val vaultState: StateFlow<VaultSnapshot> = container.orchestrator.vaultState
     val persistenceStats: StateFlow<PersistenceBoundsStats> = container.orchestrator.persistenceStats
+    val liveStageCoordinator: com.saki.telemetry.capture.LiveTelemetryStageCoordinator = container.liveStageCoordinator
+    val liveStageState: StateFlow<com.saki.telemetry.capture.LiveStageUiState> = container.liveStageCoordinator.uiState
 
     val auditProgress: StateFlow<AuditProgressState> = container.batchSimulationController.progress
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AuditProgressState())
@@ -78,8 +80,11 @@ class SakiViewModel(
 
     val journalFilter: StateFlow<JournalFilter> = appSettings
         .map { settings ->
-            JournalFilter.entries.firstOrNull { it.name == settings.journalFilterName }
-                ?: JournalFilter.ALL
+            when (settings.journalFilterName) {
+                "HIKARI_BLOCKED" -> JournalFilter.HIKARI_RESTRICTED_MATCH
+                else -> JournalFilter.entries.firstOrNull { it.name == settings.journalFilterName }
+                    ?: JournalFilter.ALL
+            }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), JournalFilter.ALL)
 
@@ -91,7 +96,7 @@ class SakiViewModel(
                     it.threatTier == ThreatTier.CRITICAL || it.threatTier == ThreatTier.SENSOR_FAULT
                 }
                 JournalFilter.FAULT_ONLY -> list.filter { it.sensorFaultDetected }
-                JournalFilter.HIKARI_BLOCKED -> list.filter { it.hikariPortBlocked }
+                JournalFilter.HIKARI_RESTRICTED_MATCH -> list.filter { it.hikariRestrictedPortMatch }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
@@ -359,7 +364,6 @@ class SakiViewModel(
 
     fun exportWatermarkedReport(context: Context) {
         val report = ReportWatermarker.buildSignedEvidenceReport(
-            vault = vaultState.value,
             cryptoVault = container.cryptoVault,
             boundsPolicy = container.boundsPolicy,
             verdicts = persistedVerdicts.value.ifEmpty { liveAnomalyFeed.value },

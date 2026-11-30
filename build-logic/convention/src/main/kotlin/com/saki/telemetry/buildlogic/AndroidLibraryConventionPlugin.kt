@@ -57,6 +57,7 @@ class AndroidLibraryConventionPlugin : Plugin<Project> {
                 lint {
                     abortOnError = true
                     warningsAsErrors = false
+                    lintConfig = isolated.rootProject.projectDirectory.file("config/lint/lint.xml").asFile
                 }
             }
 

@@ -92,6 +92,7 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                     abortOnError = true
                     warningsAsErrors = false
                     checkDependencies = true
+                    lintConfig = isolated.rootProject.projectDirectory.file("config/lint/lint.xml").asFile
                 }
             }
 

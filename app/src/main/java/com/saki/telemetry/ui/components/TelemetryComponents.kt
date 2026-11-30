@@ -220,6 +220,16 @@ fun VaultSecurityBanner(
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
+            vault.degradedWarning?.let { warning ->
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Security Posture: $warning",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = extended.elevated,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
@@ -345,9 +355,9 @@ fun VerdictTelemetryCard(
                     accent = accent,
                     container = badgeBg
                 )
-                if (verdict.hikariPortBlocked) {
+                if (verdict.hikariRestrictedPortMatch) {
                     TelemetryPill(
-                        label = "RESTRICTED PORT",
+                        label = "POLICY PORT MATCH",
                         accent = LocalSakiColors.current.critical,
                         container = LocalSakiColors.current.criticalContainer,
                         leadingIcon = Icons.Rounded.Block
@@ -460,7 +470,10 @@ fun VerdictForensicSheetContent(
             String.format(Locale.US, "%.2f / 10.0 (%s)", verdict.severityScore, verdict.threatTier.label)
         )
         ForensicRow("Shannon Entropy", String.format(Locale.US, "%.3f bits/byte", verdict.shannonEntropy))
-        ForensicRow("Port Policy", if (verdict.hikariPortBlocked) "MATCHED (Restricted Port)" else "ALLOWED")
+        ForensicRow(
+            "Port Policy",
+            if (verdict.hikariRestrictedPortMatch) "MATCHED (Policy Only — No Active Block)" else "ALLOWED"
+        )
         ForensicRow("Signing Key", verdict.signingKeyAlias)
         ForensicRow(
             "HMAC-SHA256",
