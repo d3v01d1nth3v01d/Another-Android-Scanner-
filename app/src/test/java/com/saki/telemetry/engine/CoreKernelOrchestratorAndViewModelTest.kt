@@ -42,7 +42,7 @@ import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
+@Config(sdk = [36])
 class CoreKernelOrchestratorAndViewModelTest {
 
     @get:Rule
@@ -67,7 +67,7 @@ class CoreKernelOrchestratorAndViewModelTest {
         vault = SakCryptoVault(InMemoryHmacSigner())
         boundsPolicy = EvidenceBoundsPolicy()
         repository = TelemetryRepository(database, boundsPolicy)
-        val detector = HeuristicFlowDetector(vault)
+        val detector = HeuristicFlowDetector()
         orchestrator = CoreKernelOrchestrator(
             detector = detector,
             cryptoVault = vault,

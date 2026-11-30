@@ -6,6 +6,33 @@
 -keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod, SourceFile, LineNumberTable
 -repackageclasses 'o'
 
+# Strip non-error Log and Timber calls in release builds to eliminate telemetry/IOC leakage
+# and dead string-template allocations from release DEX bytecode
+-assumenosideeffects class android.util.Log {
+    public static boolean isLoggable(java.lang.String, int);
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+}
+-assumenosideeffects class timber.log.Timber {
+    public static void v(...);
+    public static void d(...);
+    public static void i(...);
+    public static void w(...);
+    public static void e(...);
+    public static void wtf(...);
+    public static timber.log.Timber$Tree tag(java.lang.String);
+}
+-assumenosideeffects class timber.log.Timber$Forest {
+    public void v(...);
+    public void d(...);
+    public void i(...);
+    public void w(...);
+    public void e(...);
+    public void wtf(...);
+    public timber.log.Timber$Tree tag(java.lang.String);
+}
+
 # Preserve @Keep annotated telemetry models, settings, and WorkManager workers
 -keep @androidx.annotation.Keep class * { *; }
 -keepclassmembers @androidx.annotation.Keep class * { *; }
@@ -94,3 +121,15 @@
 -keep class com.saki.telemetry.startup.** implements androidx.startup.Initializer {
     public <init>();
 }
+
+# -----------------------------------------------------------------------------
+# Stage 2 Shizuku UID 2000 AIDL & UserService (instantiated reflectively in app_process)
+# -----------------------------------------------------------------------------
+-keep class com.saki.telemetry.shizuku.ISakiShizukuCollector { *; }
+-keep class com.saki.telemetry.shizuku.ISakiShizukuCollector$** { *; }
+-keep class com.saki.telemetry.shizuku.SakiShizukuUserService {
+    public <init>(...);
+    *;
+}
+-keep class rikka.shizuku.** { *; }
+-dontwarn rikka.shizuku.**

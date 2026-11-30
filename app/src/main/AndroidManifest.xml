@@ -3,14 +3,27 @@
     xmlns:tools="http://schemas.android.com/tools">
 
     <!--
-        Intentional permission posture:
-        Saki Telemetry is a local simulation and heuristic-engine demonstrator.
-        It declares no network-capture (VPN/packet) or hardware-sensor permissions.
+        Progressive 3-stage permission posture:
+        - Stage 0 (Default): Zero-permission local simulation & heuristic demonstrator.
+        - Stage 1 (Opt-in): Local-only DNS/scoped-CIDR VpnService + permission-free EMF
+          magnetometer (<=200 Hz) + alert-triggered PCAP slice capture in filesDir/captures/.
+          INTERNET + ACCESS_NETWORK_STATE enable VpnService.protect() upstream DNS forwarding;
+          FOREGROUND_SERVICE + FOREGROUND_SERVICE_SPECIAL_USE + POST_NOTIFICATIONS keep the
+          foreground VPN notification visible on Android 13+/14+.
+        - Stage 2 (Opt-in): Shizuku UID 2000 read-only /proc/net socket snapshot via AIDL
+          brokered by dev.rikka.shizuku:provider (no dangerous location/storage/QUERY_ALL_PACKAGES).
     -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".SakiApplication"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -26,10 +39,34 @@
             </intent-filter>
         </activity>
 
+        <!-- Stage 1 opt-in local-only DNS / scoped-CIDR inspection VPN service -->
+        <service
+            android:name=".capture.SakiVpnService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Opt-in local DNS and scoped-CIDR heuristic inspection and alert-triggered PCAP slice capture" />
+        </service>
+
+        <!-- Scoped FileProvider sharing ONLY filesDir/captures/ PCAP slices via temporary URI grants -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/saki_file_paths" />
+        </provider>
+
         <!--
             Jetpack App Startup single-provider component graph:
-            - Registers AppContainerInitializer (which orders DataStore preferences, Room database,
-              and Keystore crypto vault initialization automatically).
+            - Registers AppContainerInitializer (orders DataStore, Room, and fail-closed Keystore vault).
             - Disables default WorkManager auto-initialization so WorkManager stays lazily initialized
               on-demand via SakiApplication.workManagerConfiguration with SakiWorkerFactory.
         -->

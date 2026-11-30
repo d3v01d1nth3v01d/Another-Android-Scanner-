@@ -19,76 +19,50 @@ import com.saki.telemetry.core.EvidenceBoundsPolicy
 import com.saki.telemetry.core.SakCryptoVault
 import com.saki.telemetry.core.SakProvenance
 import com.saki.telemetry.core.VaultSnapshot
-import com.saki.telemetry.data.GovernanceControlEntity
 import com.saki.telemetry.engine.FlowAnomalyVerdict
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.TimeZone
+import com.saki.telemetry.model.GovernanceControl
 
 object ReportWatermarker {
+    const val MAX_EXPORTED_VERDICTS: Int = EvidenceReportBuilder.MAX_EXPORTED_VERDICTS
+
     fun buildSignedEvidenceReport(
-        vault: VaultSnapshot,
         cryptoVault: SakCryptoVault,
         boundsPolicy: EvidenceBoundsPolicy,
         verdicts: List<FlowAnomalyVerdict>,
-        controls: List<GovernanceControlEntity>
-    ): String {
-        val formatter = SimpleDateFormat("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.US).apply {
-            timeZone = TimeZone.getTimeZone("UTC")
-        }
-        val generatedAt = formatter.format(Date())
-        val verifiedCount = controls.count { it.isVerified }
+        controls: List<GovernanceControl>
+    ): String = EvidenceReportBuilder.buildSignedEvidenceReport(
+        cryptoVault = cryptoVault,
+        boundsPolicy = boundsPolicy,
+        verdicts = verdicts,
+        controls = controls
+    )
 
-        val body = buildString {
-            appendLine("================================================================")
-            appendLine("SAKI ${SakProvenance.RELEASE_VERSION} — SIMULATED TELEMETRY REPORT")
-            appendLine("NOTICE: ALL FLOWS ARE SYNTHETIC / SIMULATED (NO LIVE CAPTURE)")
-            appendLine("================================================================")
-            appendLine("Telemetry Mode   : ${SakProvenance.TELEMETRY_MODE}")
-            appendLine("Detector Engine  : ${SakProvenance.DETECTOR_ENGINE_ID}")
-            appendLine("Generated At     : $generatedAt")
-            appendLine("Session State    : ${vault.authState.name} (KeyGen #${vault.keyGeneration})")
-            appendLine("Signing Key      : ${vault.keyAlias} (ID=${vault.keyId})")
-            appendLine("Signing Backend  : ${vault.storageBackend}")
-            appendLine("GRC Checklist    : $verifiedCount / ${controls.size} items reviewed")
-            appendLine()
-            appendLine("--- RECENT SIMULATED VERDICTS (${verdicts.size}) ---")
-            verdicts.take(25).forEach { v ->
-                val safeFlowId = boundsPolicy.sanitizeForSingleLineExport(v.flowId)
-                val safeVector = boundsPolicy.sanitizeForSingleLineExport(v.primaryVector)
-                val safeSrc = boundsPolicy.sanitizeForSingleLineExport(v.sourceIp)
-                val safeDst = boundsPolicy.sanitizeForSingleLineExport(v.destinationIp)
-                val modeTag = if (v.isSimulated) "SIM" else "CAP"
-                appendLine(
-                    "[$modeTag][${v.threatTier.nistCsfCode}] $safeFlowId | Score=${String.format(Locale.US, "%.2f", v.severityScore)} | " +
-                        "Entropy=${String.format(Locale.US, "%.2f", v.shannonEntropy)}b/B | $safeSrc->$safeDst:${v.destinationPort}/${v.protocol} | " +
-                        "RestrictedPort=${v.hikariPortBlocked} | $safeVector"
-                )
-                v.iocArtifacts.forEach { ioc ->
-                    val safeIndicator = boundsPolicy.sanitizeForSingleLineExport(ioc.indicator)
-                    appendLine("   IOC[${ioc.type}/${ioc.confidence}]: $safeIndicator")
-                }
-            }
-        }
+    @Deprecated(
+        message = "VaultSnapshot is now captured atomically inside SakCryptoVault; drop the vault parameter.",
+        replaceWith = ReplaceWith("buildSignedEvidenceReport(cryptoVault, boundsPolicy, verdicts, controls)")
+    )
+    fun buildSignedEvidenceReport(
+        @Suppress("UNUSED_PARAMETER") vault: VaultSnapshot,
+        cryptoVault: SakCryptoVault,
+        boundsPolicy: EvidenceBoundsPolicy,
+        verdicts: List<FlowAnomalyVerdict>,
+        controls: List<GovernanceControl>
+    ): String = buildSignedEvidenceReport(cryptoVault, boundsPolicy, verdicts, controls)
 
-        val signed = cryptoVault.signEvidence(body)
-        return buildString {
-            append(body)
-            appendLine()
-            appendLine("----------------------------------------------------------------")
-            appendLine("REPORT SIGNATURE (${signed.algorithm} / ${signed.keyAlias}):")
-            appendLine(signed.signatureHex)
-            appendLine("----------------------------------------------------------------")
-        }
-    }
+    fun verifySignedEvidenceReport(
+        reportText: String,
+        cryptoVault: SakCryptoVault
+    ): Boolean = EvidenceReportBuilder.verifySignedEvidenceReport(reportText, cryptoVault)
+
+    fun verifyPortableReport(reportText: String): Boolean =
+        EvidenceReportBuilder.verifyPortableReport(reportText)
 
     fun shareEvidenceReport(context: Context, reportText: String) {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(
                 Intent.EXTRA_SUBJECT,
-                "SAKI ${SakProvenance.RELEASE_VERSION} Simulated Telemetry Report (HMAC-SHA256 Signed)"
+                "SAKI ${SakProvenance.RELEASE_VERSION} Simulated Telemetry Report (HMAC-SHA256 + ECDSA P-256 Signed)"
             )
             putExtra(Intent.EXTRA_TEXT, reportText)
         }

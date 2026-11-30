@@ -1,0 +1,9 @@
+SAKI Telemetry (Another Android Scanner)
+Copyright 2026 SAKI Telemetry Contributors
+
+This product is licensed under the Apache License, Version 2.0
+(https://www.apache.org/licenses/LICENSE-2.0).
+
+This distribution includes Android Jetpack, Kotlin, Room, WorkManager,
+DataStore, and Compose runtime libraries licensed under the Apache License,
+Version 2.0.

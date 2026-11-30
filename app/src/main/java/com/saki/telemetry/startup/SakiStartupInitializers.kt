@@ -1,9 +1,11 @@
 package com.saki.telemetry.startup
 
 import android.content.Context
+import androidx.annotation.VisibleForTesting
 import androidx.startup.AppInitializer
 import androidx.startup.Initializer
 import com.saki.telemetry.AppContainer
+import com.saki.telemetry.core.AndroidKeystoreEcdsaReportSigner
 import com.saki.telemetry.core.AndroidKeystoreHmacSigner
 import com.saki.telemetry.core.SakCryptoVault
 import com.saki.telemetry.data.AppPreferencesRepository
@@ -36,12 +38,28 @@ class TelemetryDatabaseInitializer : Initializer<SakiDatabase> {
 }
 
 /**
- * Jetpack App Startup initializer for the Android Keystore HMAC-SHA256 evidence signer and vault.
+ * Jetpack App Startup initializer for the fail-closed Android Keystore HMAC-SHA256 & ECDSA P-256
+ * evidence signers and vault (SAK-003, SAK-005).
  */
 class CryptoVaultInitializer : Initializer<SakCryptoVault> {
+    companion object {
+        /**
+         * Explicit test-only factory hook for JVM/Robolectric tests without AndroidKeyStore.
+         * Production builds never silently fall back to ephemeral keys.
+         */
+        @VisibleForTesting
+        internal var testVaultFactory: (() -> SakCryptoVault)? = null
+    }
+
     override fun create(context: Context): SakCryptoVault {
-        val signer = AndroidKeystoreHmacSigner.createOrFallback(context.applicationContext)
-        return SakCryptoVault(signer)
+        testVaultFactory?.let { return it() }
+        val appContext = context.applicationContext
+        val signer = AndroidKeystoreHmacSigner.create(appContext)
+        val portableSigner = AndroidKeystoreEcdsaReportSigner.create(appContext)
+        return SakCryptoVault(
+            signer = signer,
+            portableReportSigner = portableSigner
+        )
     }
 
     override fun dependencies(): List<Class<out Initializer<*>>> = emptyList()

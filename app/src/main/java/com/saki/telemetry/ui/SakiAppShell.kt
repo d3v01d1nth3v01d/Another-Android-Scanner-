@@ -17,12 +17,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.BrandingWatermark
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.GppGood
 import androidx.compose.material.icons.outlined.Radar
 import androidx.compose.material.icons.rounded.Assessment
-import androidx.compose.material.icons.rounded.BrandingWatermark
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.GppGood
 import androidx.compose.material.icons.rounded.Key
@@ -158,6 +158,7 @@ fun SakiAppShell(
     val journalFilter by viewModel.journalFilter.collectAsStateWithLifecycle()
     val appSettings by viewModel.appSettings.collectAsStateWithLifecycle()
     val watermarkEnabled by viewModel.watermarkEnabled.collectAsStateWithLifecycle()
+    val liveStageState by viewModel.liveStageState.collectAsStateWithLifecycle()
     val selectedVerdict by viewModel.selectedVerdict.collectAsStateWithLifecycle()
     var showSettingsSheet by rememberSaveable { mutableStateOf(false) }
 
@@ -243,8 +244,13 @@ fun SakiAppShell(
                                         modifier = Modifier.size(12.dp)
                                     )
                                     Spacer(modifier = Modifier.width(4.dp))
+                                    val stageSubtitle = if (liveStageState.activeStage == com.saki.telemetry.capture.TelemetryStage.STAGE_0_SIMULATION) {
+                                        "${SakProvenance.TELEMETRY_MODE} • ${vaultState.algorithm} (${vaultState.keyAlias})"
+                                    } else {
+                                        "${liveStageState.activeStage.label} • ${vaultState.algorithm} (${vaultState.keyAlias})"
+                                    }
                                     Text(
-                                        text = "${SakProvenance.TELEMETRY_MODE} • ${vaultState.algorithm} (${vaultState.keyAlias})",
+                                        text = stageSubtitle,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -260,7 +266,7 @@ fun SakiAppShell(
                                 .testTag("watermark_toggle_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Rounded.BrandingWatermark,
+                                imageVector = Icons.AutoMirrored.Rounded.BrandingWatermark,
                                 contentDescription = stringResource(R.string.cd_watermark_toggle),
                                 tint = if (watermarkEnabled) {
                                     MaterialTheme.colorScheme.primary
@@ -445,6 +451,8 @@ fun SakiAppShell(
             ) {
                 SettingsSheetContent(
                     settings = appSettings,
+                    stageState = liveStageState,
+                    coordinator = viewModel.liveStageCoordinator,
                     onToggleWatermark = viewModel::toggleWatermark,
                     onSetPersistProbes = viewModel::setPersistSimulatedProbes,
                     onSetAutoRetention = viewModel::setAutoEnforceRetention,

@@ -1,31 +1,28 @@
-# Built application files
+# Built application & library artifacts
 *.apk
 *.aar
 *.ap_
 *.aab
-
-# Files for the ART/Dalvik VM
 *.dex
-
-# Java class files
 *.class
 
-# Generated files
+# Generated build output directories (root, app, core modules, build-logic)
 bin/
 gen/
 out/
 release/
-
-# Gradle files
-.gradle/
 build/
-app/build/
+**/build/
+build-logic/.gradle/
+.gradle/
+.kotlin/
 !gradle/wrapper/gradle-wrapper.jar
 
-# Local configuration file (SDK path, etc.)
+# Local workstation configuration (SDK paths, personal gradle overrides)
 local.properties
+gradle-local.properties
 
-# Android Studio / IntelliJ IDEA
+# Android Studio / IntelliJ IDEA personal metadata
 .idea/
 *.iml
 *.ipr
@@ -34,13 +31,39 @@ captures/
 .externalNativeBuild/
 .cxx/
 
-# Signing / secrets
+# Security, Signing & Credential Hardening (anti-leak policy)
 *.jks
 *.keystore
 *.p12
+*.pfx
+*.pem
+*.key
+*.crt
+*.cer
+keystore.properties
+signing.properties
+secrets.properties
+api-keys.properties
+google-services.json
+GoogleService-Info.plist
+service-account*.json
 .env
 .env.*
+!.env.example
 
-# OS metadata
+# Operational Captures, Logs, Dumps & Exported Reports (privacy & IP hardening)
+*.pcap
+*.pcapng
+*.cap
+*.hprof
+*.dump
+*.log
+*telemetry-report*.txt
+*evidence-report*.txt
+
+# OS & Editor metadata
 .DS_Store
 Thumbs.db
+*~
+*.swp
+*.swo

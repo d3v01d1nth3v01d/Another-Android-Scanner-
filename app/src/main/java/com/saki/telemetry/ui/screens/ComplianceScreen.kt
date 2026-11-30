@@ -41,16 +41,16 @@ import androidx.compose.ui.unit.dp
 import com.saki.telemetry.R
 import com.saki.telemetry.core.SakProvenance
 import com.saki.telemetry.core.VaultSnapshot
-import com.saki.telemetry.data.GovernanceControlEntity
 import com.saki.telemetry.engine.GovernanceCadenceItem
 import com.saki.telemetry.engine.HikariPolicy
+import com.saki.telemetry.model.GovernanceControl
 import com.saki.telemetry.ui.theme.LocalSakiColors
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ComplianceScreen(
     vault: VaultSnapshot,
-    controls: List<GovernanceControlEntity>,
+    controls: List<GovernanceControl>,
     cadenceItems: List<GovernanceCadenceItem>,
     onToggleControl: (controlId: String, currentVerified: Boolean) -> Unit,
     modifier: Modifier = Modifier
