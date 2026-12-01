@@ -11,7 +11,7 @@ plugins {
 
 android {
     namespace = "com.saki.telemetry"
-    compileSdk = 35
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "com.saki.telemetry"

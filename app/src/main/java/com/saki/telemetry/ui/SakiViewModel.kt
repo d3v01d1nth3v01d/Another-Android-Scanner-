@@ -87,10 +87,13 @@ class SakiViewModel(
         combine(persistedVerdicts, journalFilter) { list, filter ->
             when (filter) {
                 JournalFilter.ALL -> list
+
                 JournalFilter.CRITICAL_PLUS -> list.filter {
                     it.threatTier == ThreatTier.CRITICAL || it.threatTier == ThreatTier.SENSOR_FAULT
                 }
+
                 JournalFilter.FAULT_ONLY -> list.filter { it.sensorFaultDetected }
+
                 JournalFilter.HIKARI_BLOCKED -> list.filter { it.hikariPortBlocked }
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -193,6 +196,7 @@ class SakiViewModel(
                 distinctPortsTouched = 1,
                 isSimulated = true
             )
+
             ProbePreset.NMAP_RECON -> FlowTelemetryPayload(
                 flowId = "SIM-SWEEP-$seq",
                 sourceIp = "192.168.44.71",
@@ -204,6 +208,7 @@ class SakiViewModel(
                 distinctPortsTouched = 28,
                 isSimulated = true
             )
+
             ProbePreset.HIKARI_PORT -> FlowTelemetryPayload(
                 flowId = "SIM-PORT4444-$seq",
                 sourceIp = "192.168.44.92",
@@ -215,6 +220,7 @@ class SakiViewModel(
                 distinctPortsTouched = 4,
                 isSimulated = true
             )
+
             ProbePreset.DNS_TUNNEL -> {
                 val randomTunnel = ByteArray(128) { Random.nextInt(33, 126).toByte() }
                 FlowTelemetryPayload(
@@ -229,6 +235,7 @@ class SakiViewModel(
                     isSimulated = true
                 )
             }
+
             ProbePreset.SYN_FLOOD -> FlowTelemetryPayload(
                 flowId = "SIM-SYNFLD-$seq",
                 sourceIp = "172.16.99.201",
@@ -240,6 +247,7 @@ class SakiViewModel(
                 distinctPortsTouched = 1,
                 isSimulated = true
             )
+
             ProbePreset.DESER_GADGET -> FlowTelemetryPayload(
                 flowId = "SIM-GADGET-$seq",
                 sourceIp = "172.16.99.104",
@@ -251,6 +259,7 @@ class SakiViewModel(
                 distinctPortsTouched = 2,
                 isSimulated = true
             )
+
             ProbePreset.WIFI_TOF -> FlowTelemetryPayload(
                 flowId = "SIM-WIFITOF-$seq",
                 sourceIp = "10.0.8.55",
@@ -261,6 +270,7 @@ class SakiViewModel(
                 wifiTofMeters = 196.4f,
                 isSimulated = true
             )
+
             ProbePreset.SENSOR_FAULT -> FlowTelemetryPayload(
                 flowId = "SIM-FAULT-$seq",
                 sourceIp = "169.254.0.1",
