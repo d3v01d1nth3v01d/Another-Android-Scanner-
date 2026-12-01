@@ -1,27 +1,38 @@
-name: Dependabot Auto-Merge (Patch Only)
+name: "Dependabot Auto-Merge"
 
 on:
   pull_request_target:
-    branches:
-      - main
+    branches: [ "main" ]
 
 permissions: {}
 
 jobs:
   dependabot-auto-merge:
+    name: Queue Auto-Merge (Patch & Minor)
     runs-on: ubuntu-latest
-    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    timeout-minutes: 10
+    # Strict double-check: only run on authentic Dependabot PRs in this exact repo.
+    # Never run actions/checkout in a pull_request_target workflow.
+    if: >-
+      github.actor == 'dependabot[bot]' &&
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.repository == 'd3v01d1nth3v01d/Another-Android-Scanner-'
     permissions:
-      contents: write
       pull-requests: write
+      contents: write
+
     steps:
       - name: Fetch Dependabot metadata
         id: metadata
-        uses: dependabot/fetch-metadata@08eff52bf64351f401fb50d4972fa95b9f2c2d1b # v2.4.0
+        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3.1.0
+        with:
+          github-token: "${{ secrets.GITHUB_TOKEN }}"
 
-      - name: Enable auto-merge for semver-patch updates only
-        if: steps.metadata.outputs.update-type == 'version-update:semver-patch'
+      - name: Enable auto-merge for patch and minor updates
+        if: >-
+          steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
+          steps.metadata.outputs.update-type == 'version-update:semver-minor'
+        run: gh pr merge --auto --squash "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh pr merge --auto --squash "$PR_URL"
