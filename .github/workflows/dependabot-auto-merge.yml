@@ -6,6 +6,10 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: dependabot-auto-merge-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   dependabot-auto-merge:
     name: Queue Auto-Merge (Patch & Minor)
@@ -16,7 +20,8 @@ jobs:
     if: >-
       github.actor == 'dependabot[bot]' &&
       github.event.pull_request.user.login == 'dependabot[bot]' &&
-      github.repository == 'd3v01d1nth3v01d/Another-Android-Scanner-'
+      github.repository == 'd3v01d1nth3v01d/Another-Android-Scanner-' &&
+      github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       pull-requests: write
       contents: write
@@ -32,7 +37,8 @@ jobs:
         if: >-
           steps.metadata.outputs.update-type == 'version-update:semver-patch' ||
           steps.metadata.outputs.update-type == 'version-update:semver-minor'
-        run: gh pr merge --auto --squash "$PR_URL"
+        shell: bash
+        run: gh pr merge --auto --squash -- "$PR_URL"
         env:
           PR_URL: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
