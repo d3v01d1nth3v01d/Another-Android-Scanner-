@@ -172,18 +172,21 @@ class HeuristicFlowDetector(
                     entropy
                 )
             )
+
             isSynFlood -> RuleClassification(
                 severity = 8.8f,
                 tier = ThreatTier.CRITICAL,
                 vector = "TCP SYN Burst Heuristic",
                 explanation = "Simulated SYN rate reached $synRate pkt/s (threshold >= $SYN_FLOOD_THRESHOLD_PPS pkt/s)."
             )
+
             isSlowloris -> RuleClassification(
                 severity = 8.4f,
                 tier = ThreatTier.CRITICAL,
                 vector = "Slowloris Socket Heuristic",
                 explanation = "$openSockets concurrent half-open sockets at $bytesPerSec B/s."
             )
+
             isLongRangeWifiTof -> RuleClassification(
                 severity = 8.5f,
                 tier = ThreatTier.CRITICAL,
@@ -195,12 +198,14 @@ class HeuristicFlowDetector(
                     LONG_RANGE_TOF_METERS
                 )
             )
+
             hikariBlocked && isNmapRecon -> RuleClassification(
                 severity = 7.4f,
                 tier = ThreatTier.ELEVATED,
                 vector = "Port Sweep + Restricted Port Policy",
                 explanation = "Flow touched $distinctPorts ports and targeted policy-restricted port $destinationPort."
             )
+
             isDnsTunneling -> RuleClassification(
                 severity = 6.8f,
                 tier = ThreatTier.ELEVATED,
@@ -212,18 +217,21 @@ class HeuristicFlowDetector(
                     DNS_TUNNEL_MIN_ENTROPY
                 )
             )
+
             hikariBlocked -> RuleClassification(
                 severity = 6.5f,
                 tier = ThreatTier.ELEVATED,
                 vector = "Restricted Port Policy Match",
                 explanation = "Flow targeted policy-restricted port $destinationPort/$protocol."
             )
+
             isNmapRecon -> RuleClassification(
                 severity = 6.2f,
                 tier = ThreatTier.ELEVATED,
                 vector = "Multi-Port Sweep Heuristic",
                 explanation = "Flow touched $distinctPorts distinct destination ports (threshold >= $NMAP_RECON_DISTINCT_PORTS)."
             )
+
             else -> {
                 val baseScore = (0.35f + (entropy / 8.0f) * 0.9f).coerceIn(0.2f, 1.85f)
                 RuleClassification(

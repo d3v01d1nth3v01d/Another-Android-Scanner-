@@ -79,6 +79,7 @@ class BatchSimulationRunner(
                     }
                     if (baseCnt == 1) sampleHighlights.add(payload)
                 }
+
                 1 -> {
                     elevCnt++
                     if (verdict.severityScore in 5.5f..7.5f && verdict.threatTier == ThreatTier.ELEVATED) {
@@ -86,6 +87,7 @@ class BatchSimulationRunner(
                     }
                     if (elevCnt == 1) sampleHighlights.add(payload)
                 }
+
                 2 -> {
                     critCnt++
                     if (verdict.severityScore >= 8.0f && verdict.threatTier == ThreatTier.CRITICAL) {
@@ -93,6 +95,7 @@ class BatchSimulationRunner(
                     }
                     if (critCnt == 1) sampleHighlights.add(payload)
                 }
+
                 3 -> {
                     faultCnt++
                     if (verdict.sensorFaultDetected && verdict.threatTier == ThreatTier.SENSOR_FAULT) {
@@ -218,6 +221,7 @@ class BatchSimulationRunner(
                 emfSensorReading = 0.38f,
                 isSimulated = true
             )
+
             1 -> when (index % 3) {
                 0 -> FlowTelemetryPayload(
                     flowId = "$runId-ELEV-$index",
@@ -230,6 +234,7 @@ class BatchSimulationRunner(
                     distinctPortsTouched = 24,
                     isSimulated = true
                 )
+
                 1 -> {
                     val highEntropy = ByteArray(96) { rng.nextInt(33, 126).toByte() }
                     FlowTelemetryPayload(
@@ -244,6 +249,7 @@ class BatchSimulationRunner(
                         isSimulated = true
                     )
                 }
+
                 else -> FlowTelemetryPayload(
                     flowId = "$runId-ELEV-$index",
                     sourceIp = "192.168.44.$srcOctet",
@@ -256,6 +262,7 @@ class BatchSimulationRunner(
                     isSimulated = true
                 )
             }
+
             2 -> when (index % 3) {
                 0 -> FlowTelemetryPayload(
                     flowId = "$runId-CRIT-$index",
@@ -267,6 +274,7 @@ class BatchSimulationRunner(
                     synPacketsPerSec = 32,
                     isSimulated = true
                 )
+
                 1 -> FlowTelemetryPayload(
                     flowId = "$runId-CRIT-$index",
                     sourceIp = "172.16.99.$srcOctet",
@@ -277,6 +285,7 @@ class BatchSimulationRunner(
                     synPacketsPerSec = 1_450,
                     isSimulated = true
                 )
+
                 else -> FlowTelemetryPayload(
                     flowId = "$runId-CRIT-$index",
                     sourceIp = "172.16.99.$srcOctet",
@@ -288,6 +297,7 @@ class BatchSimulationRunner(
                     isSimulated = true
                 )
             }
+
             else -> FlowTelemetryPayload(
                 flowId = "$runId-FAULT-$index",
                 sourceIp = "169.254.0.$srcOctet",

@@ -22,6 +22,7 @@ class SakiWorkerFactory(
                 params = workerParameters,
                 runner = batchSimulationRunner
             )
+
             else -> null
         }
     }
